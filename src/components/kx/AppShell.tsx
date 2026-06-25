@@ -1,6 +1,7 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { Home, ShoppingBag, Wallet, Receipt, User, Bell, Search } from "lucide-react";
 import { Logo } from "./Logo";
+import { useAuth } from "@/hooks/use-auth";
 import type { ReactNode } from "react";
 
 const tabs = [
@@ -13,6 +14,9 @@ const tabs = [
 
 export function AppShell({ children, hideTopBar = false }: { children: ReactNode; hideTopBar?: boolean }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const { user } = useAuth();
+  const initials = (user?.user_metadata?.full_name || user?.email || "KX")
+    .split(/\s+|@/).filter(Boolean).slice(0, 2).map((s: string) => s[0]?.toUpperCase()).join("");
 
   return (
     <div className="min-h-screen flex flex-col bg-background">
