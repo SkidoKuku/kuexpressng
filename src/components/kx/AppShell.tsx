@@ -1,6 +1,7 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { Home, ShoppingBag, Wallet, Receipt, User, Bell, Search } from "lucide-react";
 import { Logo } from "./Logo";
+import { useAuth } from "@/hooks/use-auth";
 import type { ReactNode } from "react";
 
 const tabs = [
@@ -13,6 +14,9 @@ const tabs = [
 
 export function AppShell({ children, hideTopBar = false }: { children: ReactNode; hideTopBar?: boolean }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const { user } = useAuth();
+  const initials = (user?.user_metadata?.full_name || user?.email || "KX")
+    .split(/\s+|@/).filter(Boolean).slice(0, 2).map((s: string) => s[0]?.toUpperCase()).join("");
 
   return (
     <div className="min-h-screen flex flex-col bg-background">
@@ -32,9 +36,13 @@ export function AppShell({ children, hideTopBar = false }: { children: ReactNode
                 <Bell size={18} />
                 <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-accent" />
               </button>
-              <Link to="/profile" className="h-9 w-9 grid place-items-center rounded-full bg-primary-soft text-primary font-semibold text-sm">
-                AK
-              </Link>
+              {user ? (
+                <Link to="/profile" className="h-9 w-9 grid place-items-center rounded-full bg-primary-soft text-primary font-semibold text-sm">
+                  {initials || "KX"}
+                </Link>
+              ) : (
+                <Link to="/auth" className="rounded-full bg-primary text-primary-foreground px-3.5 py-1.5 text-xs font-semibold">Sign in</Link>
+              )}
             </div>
           </div>
         </header>

@@ -1,0 +1,153 @@
+import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
+import { AppShell } from "@/components/kx/AppShell";
+import { formatNaira } from "@/lib/mock-data";
+import { Plus, ArrowDownLeft, ArrowUpRight, Send, Eye, EyeOff, Loader2 } from "lucide-react";
+import { useState } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { getWalletSummary, fundWalletMock } from "@/lib/wallet.functions";
+import { toast } from "sonner";
+
+export const Route = createFileRoute("/_authenticated/wallet")({
+  head: () => ({ meta: [{ title: "Wallet — KuExpress" }] }),
+  component: WalletPage,
+});
+
+function WalletPage() {
+  const [hidden, setHidden] = useState(false);
+  const [amount, setAmount] = useState(5000);
+  const router = useRouter();
+  const fetchSummary = useServerFn(getWalletSummary);
+  const fund = useServerFn(fundWalletMock);
+
+  const { data, isLoading, refetch } = useQuery({
+    queryKey: ["wallet-summary"],
+    queryFn: () => fetchSummary(),
+  });
+
+  const fundMut = useMutation({
+    mutationFn: (n: number) => fund({ data: { amount_naira: n } }),
+    onSuccess: () => {
+      toast.success(`Wallet funded with ${formatNaira(amount)}`);
+      refetch();
+      router.invalidate();
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const balance = (data?.balance_kobo ?? 0) / 100;
+  const credits = (data?.transactions ?? []).filter((t) => t.type === "credit").reduce((s, t) => s + t.amount_kobo, 0) / 100;
+  const debits = (data?.transactions ?? []).filter((t) => t.type === "debit").reduce((s, t) => s + t.amount_kobo, 0) / 100;
+
+  return (
+    <AppShell>
+      <div className="mx-auto max-w-3xl px-4 pt-4 md:pt-8">
+        <h1 className="text-2xl md:text-3xl font-bold mb-4">My Wallet</h1>
+
+        <div className="rounded-3xl bg-gradient-hero p-6 text-primary-foreground shadow-elevated relative overflow-hidden">
+          <div className="absolute -right-12 -top-12 h-48 w-48 rounded-full bg-accent/20 blur-2xl" />
+          <div className="flex items-center justify-between text-sm opacity-90">
+            <span>Available Balance</span>
+            <button onClick={() => setHidden((h) => !h)} className="h-7 w-7 grid place-items-center rounded-full bg-white/10">
+              {hidden ? <EyeOff size={14} /> : <Eye size={14} />}
+            </button>
+          </div>
+          <div className="mt-2 text-4xl font-extrabold tracking-tight">
+            {isLoading ? "—" : hidden ? "₦ • • • • • •" : formatNaira(balance)}
+          </div>
+          <div className="mt-1 text-xs opacity-80">Wallet ID: {data?.wallet_code || "—"}</div>
+
+          <div className="mt-6 grid grid-cols-3 gap-2">
+            <ActionBtn icon={Plus} label="Add" onClick={() => document.getElementById("fund-card")?.scrollIntoView({ behavior: "smooth" })} />
+            <ActionBtn icon={Send} label="Send" onClick={() => toast.info("Transfers coming soon")} />
+            <ActionBtn icon={ArrowDownLeft} label="Request" onClick={() => toast.info("Request coming soon")} />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3 mt-4">
+          <StatCard label="Total Credits" value={formatNaira(credits)} />
+          <StatCard label="Total Debits" value={formatNaira(debits)} />
+        </div>
+
+        {/* Fund wallet */}
+        <div id="fund-card" className="mt-6 bg-card rounded-2xl p-5 shadow-card">
+          <h2 className="font-semibold mb-1">Add funds</h2>
+          <p className="text-xs text-muted-foreground mb-4">Test top-up. Paystack checkout is coming next.</p>
+          <input
+            type="number" value={amount} onChange={(e) => setAmount(Number(e.target.value))}
+            className="w-full rounded-xl border border-input bg-background px-4 py-2.5 text-sm"
+          />
+          <div className="mt-2 flex flex-wrap gap-2">
+            {[1000, 2000, 5000, 10000, 20000].map((v) => (
+              <button key={v} onClick={() => setAmount(v)} className="rounded-full bg-muted px-3 py-1 text-xs font-medium hover:bg-primary-soft hover:text-primary">
+                {formatNaira(v)}
+              </button>
+            ))}
+          </div>
+          <button
+            onClick={() => fundMut.mutate(amount)}
+            disabled={fundMut.isPending || amount <= 0}
+            className="mt-3 w-full rounded-full bg-primary text-primary-foreground font-semibold py-3 text-sm inline-flex items-center justify-center gap-2 disabled:opacity-50"
+          >
+            {fundMut.isPending && <Loader2 size={14} className="animate-spin" />} Fund {formatNaira(amount)}
+          </button>
+        </div>
+
+        <div className="mt-6">
+          <h2 className="font-semibold mb-3">Pay with wallet</h2>
+          <div className="grid grid-cols-4 gap-3">
+            {[{ l: "Airtime", e: "📱" }, { l: "Data", e: "📶" }, { l: "Power", e: "⚡" }, { l: "Cable TV", e: "📺" }].map((s) => (
+              <Link key={s.l} to="/bills" className="bg-card rounded-2xl p-3 shadow-card text-center">
+                <div className="text-2xl">{s.e}</div>
+                <div className="text-xs font-medium mt-1">{s.l}</div>
+              </Link>
+            ))}
+          </div>
+        </div>
+
+        <div className="mt-6">
+          <div className="flex items-center justify-between mb-3">
+            <h2 className="font-semibold">Recent transactions</h2>
+          </div>
+          <div className="bg-card rounded-2xl shadow-card divide-y divide-border">
+            {isLoading && <div className="p-6 text-center text-sm text-muted-foreground">Loading…</div>}
+            {!isLoading && (data?.transactions.length ?? 0) === 0 && (
+              <div className="p-6 text-center text-sm text-muted-foreground">No transactions yet. Add funds to get started.</div>
+            )}
+            {data?.transactions.map((t) => (
+              <div key={t.id} className="flex items-center gap-3 p-4">
+                <div className={`h-10 w-10 rounded-full grid place-items-center ${t.type === "credit" ? "bg-success/15 text-success" : "bg-primary-soft text-primary"}`}>
+                  {t.type === "credit" ? <ArrowDownLeft size={16} /> : <ArrowUpRight size={16} />}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="font-medium text-sm truncate">{t.title}</div>
+                  <div className="text-xs text-muted-foreground">{new Date(t.created_at).toLocaleString("en-NG", { dateStyle: "medium", timeStyle: "short" })}</div>
+                </div>
+                <div className={`text-sm font-semibold ${t.type === "credit" ? "text-success" : ""}`}>
+                  {t.type === "credit" ? "+" : "-"}{formatNaira(t.amount_kobo / 100)}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </AppShell>
+  );
+}
+
+function ActionBtn({ icon: Icon, label, onClick }: { icon: React.ComponentType<{ size?: number }>; label: string; onClick?: () => void }) {
+  return (
+    <button onClick={onClick} className="flex flex-col items-center gap-1.5 rounded-2xl bg-white/15 backdrop-blur py-3 hover:bg-white/20 transition-colors">
+      <Icon size={18} />
+      <span className="text-xs font-medium">{label}</span>
+    </button>
+  );
+}
+function StatCard({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="bg-card rounded-2xl p-4 shadow-card">
+      <div className="text-xs text-muted-foreground">{label}</div>
+      <div className="text-lg font-bold mt-0.5">{value}</div>
+    </div>
+  );
+}
