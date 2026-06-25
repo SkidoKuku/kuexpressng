@@ -1,8 +1,13 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { AppShell } from "@/components/kx/AppShell";
 import { useState } from "react";
-import { Smartphone, Wifi, Zap, Tv, Globe, ChevronRight, Check } from "lucide-react";
+import { Smartphone, Wifi, Zap, Tv, Globe, ChevronRight, Check, Loader2 } from "lucide-react";
 import { formatNaira } from "@/lib/mock-data";
+import { useAuth } from "@/hooks/use-auth";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { payBill, getWalletSummary } from "@/lib/wallet.functions";
+import { toast } from "sonner";
 
 export const Route = createFileRoute("/bills")({
   head: () => ({ meta: [{ title: "Bills & Recharge — KuExpress" }] }),
@@ -12,7 +17,7 @@ export const Route = createFileRoute("/bills")({
 const tabs = [
   { id: "airtime", label: "Airtime", icon: Smartphone, providers: ["MTN", "Airtel", "Glo", "9mobile"] },
   { id: "data", label: "Data", icon: Wifi, providers: ["MTN", "Airtel", "Glo", "9mobile"] },
-  { id: "electricity", label: "Electricity", icon: Zap, providers: ["EKEDC", "IKEDC", "AEDC", "PHED", "KEDCO"] },
+  { id: "electricity", label: "Electricity", icon: Zap, providers: ["EKEDC", "IKEDC", "AEDC", "PHED", "KEDCO", "EEDC", "IBEDC", "JED", "KAEDCO", "BEDC", "YEDC"] },
   { id: "tv", label: "Cable TV", icon: Tv, providers: ["DSTV", "GOtv", "Startimes", "Showmax"] },
   { id: "internet", label: "Internet", icon: Globe, providers: ["Spectranet", "Smile", "Swift", "ipNX"] },
 ];
@@ -20,7 +25,43 @@ const tabs = [
 function BillsPage() {
   const [active, setActive] = useState("airtime");
   const [amount, setAmount] = useState(1000);
+  const [provider, setProvider] = useState<string | null>(null);
+  const [recipient, setRecipient] = useState("");
   const tab = tabs.find((t) => t.id === active)!;
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const qc = useQueryClient();
+  const fetchSummary = useServerFn(getWalletSummary);
+  const pay = useServerFn(payBill);
+
+  const { data: summary } = useQuery({
+    queryKey: ["wallet-summary"],
+    queryFn: () => fetchSummary(),
+    enabled: !!user,
+  });
+  const balance = (summary?.balance_kobo ?? 0) / 100;
+
+  const payMut = useMutation({
+    mutationFn: () => pay({ data: {
+      category: active as "airtime" | "data" | "electricity" | "tv" | "internet",
+      provider: provider ?? tab.providers[0],
+      recipient,
+      amount_naira: amount,
+    }}),
+    onSuccess: () => {
+      toast.success("Payment successful");
+      setRecipient("");
+      qc.invalidateQueries({ queryKey: ["wallet-summary"] });
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  function handlePay() {
+    if (!user) { navigate({ to: "/auth" }); return; }
+    if (!recipient.trim()) { toast.error("Enter recipient details"); return; }
+    if (amount <= 0) { toast.error("Enter an amount"); return; }
+    payMut.mutate();
+  }
 
   return (
     <AppShell>
@@ -51,17 +92,21 @@ function BillsPage() {
             </h2>
 
             <Field label="Provider">
-              <div className="grid grid-cols-4 gap-2">
-                {tab.providers.map((p) => (
-                  <button key={p} className="rounded-xl border border-border bg-background py-2 text-xs font-medium hover:border-primary hover:bg-primary-soft">
-                    {p}
-                  </button>
-                ))}
+              <div className="grid grid-cols-3 md:grid-cols-4 gap-2">
+                {tab.providers.map((p) => {
+                  const sel = (provider ?? tab.providers[0]) === p;
+                  return (
+                    <button key={p} onClick={() => setProvider(p)} className={`rounded-xl border py-2 text-xs font-medium transition-colors ${sel ? "border-primary bg-primary-soft text-primary" : "border-border bg-background hover:border-primary"}`}>
+                      {p}
+                    </button>
+                  );
+                })}
               </div>
             </Field>
 
             <Field label={active === "electricity" ? "Meter Number" : active === "tv" ? "Smartcard Number" : "Phone Number"}>
               <input
+                value={recipient} onChange={(e) => setRecipient(e.target.value)}
                 placeholder={active === "electricity" ? "0123456789" : "0801 234 5678"}
                 className="w-full rounded-xl border border-input bg-background px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-ring"
               />
@@ -87,14 +132,18 @@ function BillsPage() {
               <div className="rounded-xl border border-border p-3 flex items-center justify-between">
                 <div>
                   <div className="text-xs text-muted-foreground">KuExpress Wallet</div>
-                  <div className="font-semibold text-sm">{formatNaira(184250)}</div>
+                  <div className="font-semibold text-sm">{user ? formatNaira(balance) : "Sign in to view"}</div>
                 </div>
                 <Check size={18} className="text-primary" />
               </div>
             </Field>
 
-            <button className="mt-2 w-full rounded-full bg-primary text-primary-foreground font-semibold py-3 text-sm">
-              Pay {formatNaira(amount)}
+            <button
+              onClick={handlePay} disabled={payMut.isPending}
+              className="mt-2 w-full rounded-full bg-primary text-primary-foreground font-semibold py-3 text-sm inline-flex items-center justify-center gap-2 disabled:opacity-60"
+            >
+              {payMut.isPending && <Loader2 size={14} className="animate-spin" />}
+              {user ? `Pay ${formatNaira(amount)}` : "Sign in to pay"}
             </button>
           </div>
 
