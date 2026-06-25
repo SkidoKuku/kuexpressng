@@ -1,6 +1,10 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { Logo } from "@/components/kx/Logo";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { lovable } from "@/integrations/lovable/index";
+import { toast } from "sonner";
+import { Loader2 } from "lucide-react";
 
 export const Route = createFileRoute("/auth")({
   head: () => ({ meta: [{ title: "Sign in — KuExpress" }] }),
@@ -9,6 +13,58 @@ export const Route = createFileRoute("/auth")({
 
 function AuthPage() {
   const [mode, setMode] = useState<"login" | "register">("login");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [fullName, setFullName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [loading, setLoading] = useState(false);
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => {
+      if (data.session) navigate({ to: "/wallet" });
+    });
+  }, [navigate]);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setLoading(true);
+    try {
+      if (mode === "register") {
+        const { error } = await supabase.auth.signUp({
+          email, password,
+          options: {
+            emailRedirectTo: window.location.origin,
+            data: { full_name: fullName, phone },
+          },
+        });
+        if (error) throw error;
+        toast.success("Account created — welcome to KuExpress!");
+      } else {
+        const { error } = await supabase.auth.signInWithPassword({ email, password });
+        if (error) throw error;
+        toast.success("Signed in");
+      }
+      navigate({ to: "/wallet" });
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Authentication failed");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function google() {
+    setLoading(true);
+    const res = await lovable.auth.signInWithOAuth("google", { redirect_uri: window.location.origin });
+    if (res.error) {
+      toast.error(res.error.message ?? "Google sign-in failed");
+      setLoading(false);
+      return;
+    }
+    if (res.redirected) return;
+    navigate({ to: "/wallet" });
+  }
+
   return (
     <div className="min-h-screen grid md:grid-cols-2 bg-background">
       <div className="hidden md:flex bg-gradient-hero text-primary-foreground p-12 flex-col justify-between relative overflow-hidden">
@@ -34,29 +90,30 @@ function AuthPage() {
             <button onClick={() => setMode("register")} className={`py-2 rounded-full ${mode === "register" ? "bg-card shadow-soft" : "text-muted-foreground"}`}>Register</button>
           </div>
 
-          <form className="mt-6 space-y-3" onSubmit={(e) => e.preventDefault()}>
+          <form className="mt-6 space-y-3" onSubmit={submit}>
             {mode === "register" && (
-              <Field label="Full name" type="text" placeholder="Amaka Okeke" />
+              <>
+                <Field label="Full name" value={fullName} onChange={(e) => setFullName(e.target.value)} required />
+                <Field label="Phone (optional)" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+234 801 234 5678" />
+              </>
             )}
-            <Field label="Email or phone" type="text" placeholder="you@email.com" />
-            <Field label="Password" type="password" placeholder="••••••••" />
+            <Field label="Email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+            <Field label="Password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={6} />
 
-            {mode === "login" && (
-              <div className="text-right">
-                <button type="button" className="text-xs text-primary font-medium">Forgot password?</button>
-              </div>
-            )}
-
-            <Link to="/" className="block text-center rounded-full bg-primary text-primary-foreground font-semibold py-3 text-sm">
+            <button
+              type="submit" disabled={loading}
+              className="w-full rounded-full bg-primary text-primary-foreground font-semibold py-3 text-sm inline-flex items-center justify-center gap-2 disabled:opacity-60"
+            >
+              {loading && <Loader2 size={14} className="animate-spin" />}
               {mode === "login" ? "Sign in" : "Create account"}
-            </Link>
+            </button>
 
             <div className="flex items-center gap-3 my-3 text-xs text-muted-foreground">
               <div className="flex-1 h-px bg-border" /> OR <div className="flex-1 h-px bg-border" />
             </div>
 
-            <button type="button" className="w-full rounded-full border border-border bg-card font-medium py-2.5 text-sm flex items-center justify-center gap-2">
-              <span>🔍</span> Continue with Google
+            <button type="button" onClick={google} disabled={loading} className="w-full rounded-full border border-border bg-card font-medium py-2.5 text-sm flex items-center justify-center gap-2 disabled:opacity-60">
+              Continue with Google
             </button>
           </form>
 
