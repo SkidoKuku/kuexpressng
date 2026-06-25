@@ -36,9 +36,13 @@ export function AppShell({ children, hideTopBar = false }: { children: ReactNode
                 <Bell size={18} />
                 <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-accent" />
               </button>
-              <Link to="/profile" className="h-9 w-9 grid place-items-center rounded-full bg-primary-soft text-primary font-semibold text-sm">
-                AK
-              </Link>
+              {user ? (
+                <Link to="/profile" className="h-9 w-9 grid place-items-center rounded-full bg-primary-soft text-primary font-semibold text-sm">
+                  {initials || "KX"}
+                </Link>
+              ) : (
+                <Link to="/auth" className="rounded-full bg-primary text-primary-foreground px-3.5 py-1.5 text-xs font-semibold">Sign in</Link>
+              )}
             </div>
           </div>
         </header>
