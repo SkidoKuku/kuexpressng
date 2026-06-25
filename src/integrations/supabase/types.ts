@@ -14,16 +14,204 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      profiles: {
+        Row: {
+          avatar_url: string | null
+          created_at: string
+          full_name: string | null
+          id: string
+          phone: string | null
+          referral_code: string
+          referred_by: string | null
+          updated_at: string
+        }
+        Insert: {
+          avatar_url?: string | null
+          created_at?: string
+          full_name?: string | null
+          id: string
+          phone?: string | null
+          referral_code?: string
+          referred_by?: string | null
+          updated_at?: string
+        }
+        Update: {
+          avatar_url?: string | null
+          created_at?: string
+          full_name?: string | null
+          id?: string
+          phone?: string | null
+          referral_code?: string
+          referred_by?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      user_roles: {
+        Row: {
+          created_at: string
+          id: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          user_id?: string
+        }
+        Relationships: []
+      }
+      wallet_transactions: {
+        Row: {
+          amount_kobo: number
+          balance_after_kobo: number
+          category: Database["public"]["Enums"]["tx_category"]
+          created_at: string
+          description: string | null
+          id: string
+          metadata: Json
+          reference: string
+          status: Database["public"]["Enums"]["tx_status"]
+          title: string
+          type: Database["public"]["Enums"]["tx_type"]
+          user_id: string
+          wallet_id: string
+        }
+        Insert: {
+          amount_kobo: number
+          balance_after_kobo: number
+          category: Database["public"]["Enums"]["tx_category"]
+          created_at?: string
+          description?: string | null
+          id?: string
+          metadata?: Json
+          reference?: string
+          status?: Database["public"]["Enums"]["tx_status"]
+          title: string
+          type: Database["public"]["Enums"]["tx_type"]
+          user_id: string
+          wallet_id: string
+        }
+        Update: {
+          amount_kobo?: number
+          balance_after_kobo?: number
+          category?: Database["public"]["Enums"]["tx_category"]
+          created_at?: string
+          description?: string | null
+          id?: string
+          metadata?: Json
+          reference?: string
+          status?: Database["public"]["Enums"]["tx_status"]
+          title?: string
+          type?: Database["public"]["Enums"]["tx_type"]
+          user_id?: string
+          wallet_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "wallet_transactions_wallet_id_fkey"
+            columns: ["wallet_id"]
+            isOneToOne: false
+            referencedRelation: "wallets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      wallets: {
+        Row: {
+          balance_kobo: number
+          created_at: string
+          id: string
+          updated_at: string
+          user_id: string
+          wallet_code: string
+        }
+        Insert: {
+          balance_kobo?: number
+          created_at?: string
+          id?: string
+          updated_at?: string
+          user_id: string
+          wallet_code?: string
+        }
+        Update: {
+          balance_kobo?: number
+          created_at?: string
+          id?: string
+          updated_at?: string
+          user_id?: string
+          wallet_code?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      has_role: {
+        Args: {
+          _role: Database["public"]["Enums"]["app_role"]
+          _user_id: string
+        }
+        Returns: boolean
+      }
+      wallet_transact: {
+        Args: {
+          _amount_kobo: number
+          _category: Database["public"]["Enums"]["tx_category"]
+          _description?: string
+          _metadata?: Json
+          _title: string
+          _type: Database["public"]["Enums"]["tx_type"]
+          _user_id: string
+        }
+        Returns: {
+          amount_kobo: number
+          balance_after_kobo: number
+          category: Database["public"]["Enums"]["tx_category"]
+          created_at: string
+          description: string | null
+          id: string
+          metadata: Json
+          reference: string
+          status: Database["public"]["Enums"]["tx_status"]
+          title: string
+          type: Database["public"]["Enums"]["tx_type"]
+          user_id: string
+          wallet_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "wallet_transactions"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
     }
     Enums: {
-      [_ in never]: never
+      app_role: "admin" | "seller" | "user"
+      tx_category:
+        | "funding"
+        | "airtime"
+        | "data"
+        | "electricity"
+        | "tv"
+        | "internet"
+        | "order"
+        | "referral"
+        | "transfer"
+        | "withdrawal"
+        | "refund"
+      tx_status: "pending" | "success" | "failed" | "reversed"
+      tx_type: "credit" | "debit"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -150,6 +338,23 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      app_role: ["admin", "seller", "user"],
+      tx_category: [
+        "funding",
+        "airtime",
+        "data",
+        "electricity",
+        "tv",
+        "internet",
+        "order",
+        "referral",
+        "transfer",
+        "withdrawal",
+        "refund",
+      ],
+      tx_status: ["pending", "success", "failed", "reversed"],
+      tx_type: ["credit", "debit"],
+    },
   },
 } as const
