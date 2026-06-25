@@ -1,29 +1,258 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { AppShell } from "@/components/kx/AppShell";
+import {
+  Smartphone, Wifi, Zap as ElecIcon, Tv, Wallet as WalletIcon, Package,
+  ChevronRight, Star, ShoppingBag, Sparkles, ArrowRight,
+} from "lucide-react";
+import { categories, products, services, vendors, reviews, formatNaira } from "@/lib/mock-data";
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Your App" },
-      { name: "description", content: "Replace this with a one-sentence description of your app." },
-      { property: "og:title", content: "Your App" },
-      { property: "og:description", content: "Replace this with a one-sentence description of your app." },
+      { title: "KuExpress — Shop, Pay Bills, Recharge & More" },
+      { name: "description", content: "Nigeria's premium super app. Marketplace, wallet, airtime, data, electricity, cable TV and services in one place." },
+      { property: "og:title", content: "KuExpress — Super App" },
+      { property: "og:description", content: "Marketplace + Wallet + Bills + Services in one app." },
     ],
   }),
-  component: Index,
+  component: Home,
 });
 
-// IMPORTANT: Replace this placeholder. See ./README.md for routing conventions.
-function Index() {
+const quickActions = [
+  { label: "Airtime", icon: Smartphone, to: "/bills", tint: "bg-primary-soft text-primary" },
+  { label: "Data", icon: Wifi, to: "/bills", tint: "bg-accent-soft text-accent-foreground" },
+  { label: "Electricity", icon: ElecIcon, to: "/bills", tint: "bg-primary-soft text-primary" },
+  { label: "Cable TV", icon: Tv, to: "/bills", tint: "bg-accent-soft text-accent-foreground" },
+  { label: "Fund Wallet", icon: WalletIcon, to: "/wallet", tint: "bg-primary-soft text-primary" },
+  { label: "Track Order", icon: Package, to: "/orders", tint: "bg-accent-soft text-accent-foreground" },
+];
+
+function Home() {
   return (
-    <div
-      className="flex min-h-screen items-center justify-center"
-      style={{ backgroundColor: "#fcfbf8" }}
-    >
-      <img
-        data-lovable-blank-page-placeholder="REMOVE_THIS"
-        src="https://cdn.gpteng.co/blank-app-v1.svg"
-        alt="Your app will live here!"
-      />
+    <AppShell>
+      {/* Hero */}
+      <section className="bg-gradient-hero text-primary-foreground">
+        <div className="mx-auto max-w-6xl px-4 pt-6 pb-10 md:pt-12 md:pb-16">
+          <div className="flex items-center gap-2 text-xs font-medium opacity-90">
+            <Sparkles size={14} /> Nigeria's #1 Super App
+          </div>
+          <h1 className="mt-3 text-3xl md:text-5xl font-extrabold tracking-tight max-w-2xl">
+            Shop, pay bills & manage money — <span className="text-accent">all in one place.</span>
+          </h1>
+          <p className="mt-3 text-sm md:text-base opacity-85 max-w-xl">
+            Airtime, data, electricity, cable TV, marketplace and on-demand services. Powered by your KuExpress wallet.
+          </p>
+
+          {/* Search */}
+          <div className="mt-5 flex items-center gap-2 rounded-full bg-card text-foreground p-1.5 pl-5 shadow-elevated max-w-xl">
+            <input
+              placeholder="Search products, services, vendors…"
+              className="bg-transparent outline-none text-sm flex-1 min-w-0"
+            />
+            <button className="rounded-full bg-primary text-primary-foreground px-4 py-2 text-sm font-semibold">
+              Search
+            </button>
+          </div>
+
+          {/* Promo banners */}
+          <div className="mt-6 grid grid-cols-1 md:grid-cols-3 gap-3">
+            <PromoCard title="Refer & earn ₦500" subtitle="Invite friends to KuExpress" emoji="🎁" />
+            <PromoCard title="0% fees on bills" subtitle="Pay airtime, data, electricity" emoji="⚡" />
+            <PromoCard title="Free delivery" subtitle="On orders above ₦25,000" emoji="🛵" />
+          </div>
+        </div>
+      </section>
+
+      {/* Quick actions */}
+      <section className="mx-auto max-w-6xl px-4 -mt-6 relative z-10">
+        <div className="bg-card rounded-3xl shadow-elevated p-4 md:p-6 grid grid-cols-3 md:grid-cols-6 gap-3">
+          {quickActions.map((a) => (
+            <Link key={a.label} to={a.to} className="flex flex-col items-center gap-2 group">
+              <div className={`h-14 w-14 md:h-16 md:w-16 rounded-2xl grid place-items-center ${a.tint} group-hover:scale-105 transition-transform`}>
+                <a.icon size={22} />
+              </div>
+              <span className="text-xs font-medium text-center">{a.label}</span>
+            </Link>
+          ))}
+        </div>
+      </section>
+
+      {/* Categories */}
+      <Section title="Shop by category" link={{ to: "/marketplace", label: "View all" }}>
+        <div className="grid grid-cols-4 md:grid-cols-8 gap-3">
+          {categories.map((c) => (
+            <Link
+              key={c.slug}
+              to="/marketplace/$category"
+              params={{ category: c.slug }}
+              className="flex flex-col items-center gap-2"
+            >
+              <div className={`h-16 w-16 md:h-20 md:w-20 rounded-2xl bg-gradient-to-br ${c.color} grid place-items-center text-2xl md:text-3xl shadow-card`}>
+                {c.emoji}
+              </div>
+              <span className="text-xs font-medium text-center">{c.name}</span>
+            </Link>
+          ))}
+        </div>
+      </Section>
+
+      {/* Featured Products */}
+      <Section title="Featured products" link={{ to: "/marketplace", label: "Shop all" }}>
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-4">
+          {products.slice(0, 8).map((p) => (
+            <ProductCard key={p.id} {...p} />
+          ))}
+        </div>
+      </Section>
+
+      {/* Services */}
+      <Section title="Popular services" link={{ to: "/services", label: "Browse services" }}>
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+          {services.slice(0, 4).map((s) => (
+            <div key={s.id} className="bg-card rounded-2xl p-4 shadow-card flex items-center gap-3">
+              <div className="h-12 w-12 rounded-xl bg-primary-soft grid place-items-center text-2xl">
+                {s.icon}
+              </div>
+              <div className="min-w-0">
+                <div className="font-semibold text-sm truncate">{s.name}</div>
+                <div className="text-xs text-muted-foreground">From {formatNaira(s.from)}</div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </Section>
+
+      {/* Top Vendors */}
+      <Section title="Top vendors">
+        <div className="flex gap-3 overflow-x-auto pb-2 -mx-4 px-4 md:mx-0 md:px-0 md:grid md:grid-cols-4">
+          {vendors.map((v) => (
+            <div key={v.id} className="bg-card rounded-2xl p-4 shadow-card min-w-[180px] flex items-center gap-3">
+              <div className="h-12 w-12 rounded-full bg-accent-soft grid place-items-center text-xl">{v.emoji}</div>
+              <div>
+                <div className="font-semibold text-sm">{v.name}</div>
+                <div className="text-xs text-muted-foreground flex items-center gap-1">
+                  <Star size={12} className="fill-accent text-accent" /> {v.rating} · {v.products} items
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </Section>
+
+      {/* Reviews */}
+      <Section title="What customers say">
+        <div className="grid md:grid-cols-3 gap-3">
+          {reviews.map((r) => (
+            <div key={r.id} className="bg-card rounded-2xl p-5 shadow-card">
+              <div className="flex gap-0.5 mb-2">
+                {Array.from({ length: r.rating }).map((_, i) => (
+                  <Star key={i} size={14} className="fill-accent text-accent" />
+                ))}
+              </div>
+              <p className="text-sm">{r.text}</p>
+              <div className="mt-3 text-xs font-semibold text-muted-foreground">— {r.name}</div>
+            </div>
+          ))}
+        </div>
+      </Section>
+
+      {/* CTA */}
+      <section className="mx-auto max-w-6xl px-4 py-10">
+        <div className="bg-gradient-brand rounded-3xl p-6 md:p-10 text-primary-foreground flex flex-col md:flex-row items-start md:items-center justify-between gap-4 shadow-elevated">
+          <div>
+            <h3 className="text-xl md:text-2xl font-bold">Become a KuExpress seller</h3>
+            <p className="opacity-85 text-sm mt-1">Reach millions of customers. Open your store in minutes.</p>
+          </div>
+          <Link to="/seller" className="rounded-full bg-accent text-accent-foreground px-5 py-2.5 text-sm font-semibold inline-flex items-center gap-1">
+            Start selling <ArrowRight size={16} />
+          </Link>
+        </div>
+      </section>
+
+      <Footer />
+    </AppShell>
+  );
+}
+
+function PromoCard({ title, subtitle, emoji }: { title: string; subtitle: string; emoji: string }) {
+  return (
+    <div className="rounded-2xl bg-white/10 backdrop-blur border border-white/15 p-4 flex items-center gap-3">
+      <div className="h-10 w-10 grid place-items-center rounded-xl bg-white/15 text-xl">{emoji}</div>
+      <div>
+        <div className="font-semibold text-sm">{title}</div>
+        <div className="text-xs opacity-80">{subtitle}</div>
+      </div>
     </div>
   );
 }
+
+function Section({ title, link, children }: { title: string; link?: { to: string; label: string }; children: React.ReactNode }) {
+  return (
+    <section className="mx-auto max-w-6xl px-4 mt-8 md:mt-12">
+      <div className="flex items-center justify-between mb-4">
+        <h2 className="text-lg md:text-xl font-bold">{title}</h2>
+        {link && (
+          <Link to={link.to} className="text-sm font-medium text-primary inline-flex items-center gap-1">
+            {link.label} <ChevronRight size={14} />
+          </Link>
+        )}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function ProductCard(p: typeof products[number]) {
+  const off = Math.round(((p.oldPrice - p.price) / p.oldPrice) * 100);
+  return (
+    <Link to="/marketplace" className="bg-card rounded-2xl p-3 shadow-card group">
+      <div className="aspect-square rounded-xl bg-gradient-to-br from-muted to-secondary grid place-items-center text-5xl mb-3 relative overflow-hidden">
+        {p.emoji}
+        <span className="absolute top-2 left-2 text-[10px] font-bold bg-accent text-accent-foreground px-2 py-0.5 rounded-full">
+          -{off}%
+        </span>
+      </div>
+      <div className="text-xs font-medium line-clamp-2 min-h-[2.2rem]">{p.name}</div>
+      <div className="mt-1.5 flex items-baseline gap-1.5">
+        <span className="font-bold text-sm">{formatNaira(p.price)}</span>
+        <span className="text-[10px] text-muted-foreground line-through">{formatNaira(p.oldPrice)}</span>
+      </div>
+      <div className="mt-1 flex items-center gap-1 text-[10px] text-muted-foreground">
+        <Star size={10} className="fill-accent text-accent" /> {p.rating} · {p.sold} sold
+      </div>
+    </Link>
+  );
+}
+
+function Footer() {
+  return (
+    <footer className="mt-10 border-t border-border bg-card">
+      <div className="mx-auto max-w-6xl px-4 py-10 grid md:grid-cols-4 gap-8 text-sm">
+        <div>
+          <div className="font-bold text-base mb-2">KuExpress</div>
+          <p className="text-muted-foreground text-xs">Nigeria's premium super app for shopping, bills and services.</p>
+        </div>
+        <FooterCol title="Shop" items={["Marketplace", "Categories", "Vendors", "Deals"]} />
+        <FooterCol title="Pay" items={["Airtime", "Data", "Electricity", "Cable TV"]} />
+        <FooterCol title="Company" items={["About", "Sellers", "Referral", "Contact"]} />
+      </div>
+      <div className="border-t border-border py-4 text-center text-xs text-muted-foreground">
+        © {new Date().getFullYear()} KuExpress. All rights reserved.
+      </div>
+    </footer>
+  );
+}
+
+function FooterCol({ title, items }: { title: string; items: string[] }) {
+  return (
+    <div>
+      <div className="font-semibold mb-2">{title}</div>
+      <ul className="space-y-1.5 text-muted-foreground">
+        {items.map((i) => <li key={i}>{i}</li>)}
+      </ul>
+    </div>
+  );
+}
+
+// Avoid TS warning for unused
+void ShoppingBag;

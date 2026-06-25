@@ -1,0 +1,70 @@
+import { Link, useRouterState } from "@tanstack/react-router";
+import { Home, ShoppingBag, Wallet, Receipt, User, Bell, Search } from "lucide-react";
+import { Logo } from "./Logo";
+import type { ReactNode } from "react";
+
+const tabs = [
+  { to: "/", label: "Home", icon: Home, exact: true },
+  { to: "/marketplace", label: "Shop", icon: ShoppingBag },
+  { to: "/bills", label: "Bills", icon: Receipt },
+  { to: "/wallet", label: "Wallet", icon: Wallet },
+  { to: "/profile", label: "Profile", icon: User },
+];
+
+export function AppShell({ children, hideTopBar = false }: { children: ReactNode; hideTopBar?: boolean }) {
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+
+  return (
+    <div className="min-h-screen flex flex-col bg-background">
+      {!hideTopBar && (
+        <header className="sticky top-0 z-40 glass border-b border-border/60">
+          <div className="mx-auto max-w-6xl px-4 h-14 flex items-center justify-between gap-3">
+            <Link to="/" className="shrink-0"><Logo size="sm" /></Link>
+            <div className="hidden md:flex flex-1 max-w-md items-center gap-2 rounded-full bg-muted px-4 py-2">
+              <Search size={16} className="text-muted-foreground" />
+              <input
+                placeholder="Search products, services, bills..."
+                className="bg-transparent outline-none text-sm flex-1"
+              />
+            </div>
+            <div className="flex items-center gap-1">
+              <button className="h-9 w-9 grid place-items-center rounded-full hover:bg-muted relative" aria-label="Notifications">
+                <Bell size={18} />
+                <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-accent" />
+              </button>
+              <Link to="/profile" className="h-9 w-9 grid place-items-center rounded-full bg-primary-soft text-primary font-semibold text-sm">
+                AK
+              </Link>
+            </div>
+          </div>
+        </header>
+      )}
+
+      <main className="flex-1 pb-24 md:pb-8">{children}</main>
+
+      {/* Mobile bottom nav */}
+      <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 glass border-t border-border/60 pb-[env(safe-area-inset-bottom)]">
+        <div className="grid grid-cols-5">
+          {tabs.map((t) => {
+            const active = t.exact ? pathname === t.to : pathname.startsWith(t.to);
+            const Icon = t.icon;
+            return (
+              <Link
+                key={t.to}
+                to={t.to}
+                className={`flex flex-col items-center justify-center gap-1 py-2.5 text-[10px] font-medium transition-colors ${
+                  active ? "text-primary" : "text-muted-foreground"
+                }`}
+              >
+                <div className={`h-7 w-12 grid place-items-center rounded-full ${active ? "bg-primary-soft" : ""}`}>
+                  <Icon size={18} />
+                </div>
+                {t.label}
+              </Link>
+            );
+          })}
+        </div>
+      </nav>
+    </div>
+  );
+}
