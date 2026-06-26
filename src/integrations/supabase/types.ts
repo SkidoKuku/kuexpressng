@@ -14,6 +14,261 @@ export type Database = {
   }
   public: {
     Tables: {
+      cart_items: {
+        Row: {
+          created_at: string
+          id: string
+          product_id: string
+          qty: number
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          product_id: string
+          qty?: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          product_id?: string
+          qty?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cart_items_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      categories: {
+        Row: {
+          color: string
+          created_at: string
+          emoji: string
+          id: string
+          name: string
+          slug: string
+          sort_order: number
+        }
+        Insert: {
+          color?: string
+          created_at?: string
+          emoji?: string
+          id?: string
+          name: string
+          slug: string
+          sort_order?: number
+        }
+        Update: {
+          color?: string
+          created_at?: string
+          emoji?: string
+          id?: string
+          name?: string
+          slug?: string
+          sort_order?: number
+        }
+        Relationships: []
+      }
+      order_items: {
+        Row: {
+          created_at: string
+          emoji: string
+          id: string
+          line_total_kobo: number
+          name: string
+          order_id: string
+          product_id: string | null
+          qty: number
+          unit_price_kobo: number
+          vendor_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          emoji?: string
+          id?: string
+          line_total_kobo: number
+          name: string
+          order_id: string
+          product_id?: string | null
+          qty: number
+          unit_price_kobo: number
+          vendor_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          emoji?: string
+          id?: string
+          line_total_kobo?: number
+          name?: string
+          order_id?: string
+          product_id?: string | null
+          qty?: number
+          unit_price_kobo?: number
+          vendor_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "order_items_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "order_items_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "order_items_vendor_id_fkey"
+            columns: ["vendor_id"]
+            isOneToOne: false
+            referencedRelation: "vendors"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      orders: {
+        Row: {
+          created_at: string
+          delivery_address: string
+          delivery_city: string
+          delivery_name: string
+          delivery_phone: string
+          delivery_state: string
+          id: string
+          notes: string | null
+          order_code: string
+          payment_method: string
+          shipping_kobo: number
+          status: string
+          subtotal_kobo: number
+          total_kobo: number
+          updated_at: string
+          user_id: string
+          wallet_tx_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          delivery_address: string
+          delivery_city: string
+          delivery_name: string
+          delivery_phone: string
+          delivery_state: string
+          id?: string
+          notes?: string | null
+          order_code?: string
+          payment_method?: string
+          shipping_kobo?: number
+          status?: string
+          subtotal_kobo: number
+          total_kobo: number
+          updated_at?: string
+          user_id: string
+          wallet_tx_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          delivery_address?: string
+          delivery_city?: string
+          delivery_name?: string
+          delivery_phone?: string
+          delivery_state?: string
+          id?: string
+          notes?: string | null
+          order_code?: string
+          payment_method?: string
+          shipping_kobo?: number
+          status?: string
+          subtotal_kobo?: number
+          total_kobo?: number
+          updated_at?: string
+          user_id?: string
+          wallet_tx_id?: string | null
+        }
+        Relationships: []
+      }
+      products: {
+        Row: {
+          category_slug: string
+          created_at: string
+          description: string | null
+          emoji: string
+          id: string
+          is_active: boolean
+          name: string
+          old_price_kobo: number | null
+          price_kobo: number
+          rating: number
+          slug: string
+          sold: number
+          stock: number
+          updated_at: string
+          vendor_id: string
+        }
+        Insert: {
+          category_slug: string
+          created_at?: string
+          description?: string | null
+          emoji?: string
+          id?: string
+          is_active?: boolean
+          name: string
+          old_price_kobo?: number | null
+          price_kobo: number
+          rating?: number
+          slug: string
+          sold?: number
+          stock?: number
+          updated_at?: string
+          vendor_id: string
+        }
+        Update: {
+          category_slug?: string
+          created_at?: string
+          description?: string | null
+          emoji?: string
+          id?: string
+          is_active?: boolean
+          name?: string
+          old_price_kobo?: number | null
+          price_kobo?: number
+          rating?: number
+          slug?: string
+          sold?: number
+          stock?: number
+          updated_at?: string
+          vendor_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "products_category_slug_fkey"
+            columns: ["category_slug"]
+            isOneToOne: false
+            referencedRelation: "categories"
+            referencedColumns: ["slug"]
+          },
+          {
+            foreignKeyName: "products_vendor_id_fkey"
+            columns: ["vendor_id"]
+            isOneToOne: false
+            referencedRelation: "vendors"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           avatar_url: string | null
@@ -65,6 +320,42 @@ export type Database = {
           id?: string
           role?: Database["public"]["Enums"]["app_role"]
           user_id?: string
+        }
+        Relationships: []
+      }
+      vendors: {
+        Row: {
+          created_at: string
+          emoji: string
+          id: string
+          is_active: boolean
+          name: string
+          owner_id: string | null
+          rating: number
+          slug: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          emoji?: string
+          id?: string
+          is_active?: boolean
+          name: string
+          owner_id?: string | null
+          rating?: number
+          slug: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          emoji?: string
+          id?: string
+          is_active?: boolean
+          name?: string
+          owner_id?: string | null
+          rating?: number
+          slug?: string
+          updated_at?: string
         }
         Relationships: []
       }
@@ -163,6 +454,43 @@ export type Database = {
         }
         Returns: boolean
       }
+      place_order_from_cart: {
+        Args: {
+          _delivery_address: string
+          _delivery_city: string
+          _delivery_name: string
+          _delivery_phone: string
+          _delivery_state: string
+          _notes?: string
+          _payment_method?: string
+          _user_id: string
+        }
+        Returns: {
+          created_at: string
+          delivery_address: string
+          delivery_city: string
+          delivery_name: string
+          delivery_phone: string
+          delivery_state: string
+          id: string
+          notes: string | null
+          order_code: string
+          payment_method: string
+          shipping_kobo: number
+          status: string
+          subtotal_kobo: number
+          total_kobo: number
+          updated_at: string
+          user_id: string
+          wallet_tx_id: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "orders"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       wallet_transact: {
         Args: {
           _amount_kobo: number
@@ -210,6 +538,7 @@ export type Database = {
         | "transfer"
         | "withdrawal"
         | "refund"
+        | "marketplace"
       tx_status: "pending" | "success" | "failed" | "reversed"
       tx_type: "credit" | "debit"
     }
@@ -352,6 +681,7 @@ export const Constants = {
         "transfer",
         "withdrawal",
         "refund",
+        "marketplace",
       ],
       tx_status: ["pending", "success", "failed", "reversed"],
       tx_type: ["credit", "debit"],
