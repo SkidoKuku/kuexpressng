@@ -13,9 +13,6 @@ import { Route as ServicesRouteImport } from './routes/services'
 import { Route as SellerRouteImport } from './routes/seller'
 import { Route as ReferralRouteImport } from './routes/referral'
 import { Route as ProfileRouteImport } from './routes/profile'
-import { Route as OrdersRouteImport } from './routes/orders'
-import { Route as CheckoutRouteImport } from './routes/checkout'
-import { Route as CartRouteImport } from './routes/cart'
 import { Route as BillsRouteImport } from './routes/bills'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as AdminRouteImport } from './routes/admin'
@@ -24,6 +21,9 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as MarketplaceIndexRouteImport } from './routes/marketplace.index'
 import { Route as MarketplaceCategoryRouteImport } from './routes/marketplace.$category'
 import { Route as AuthenticatedWalletRouteImport } from './routes/_authenticated/wallet'
+import { Route as AuthenticatedOrdersRouteImport } from './routes/_authenticated/orders'
+import { Route as AuthenticatedCheckoutRouteImport } from './routes/_authenticated/checkout'
+import { Route as AuthenticatedCartRouteImport } from './routes/_authenticated/cart'
 
 const ServicesRoute = ServicesRouteImport.update({
   id: '/services',
@@ -43,21 +43,6 @@ const ReferralRoute = ReferralRouteImport.update({
 const ProfileRoute = ProfileRouteImport.update({
   id: '/profile',
   path: '/profile',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const OrdersRoute = OrdersRouteImport.update({
-  id: '/orders',
-  path: '/orders',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const CheckoutRoute = CheckoutRouteImport.update({
-  id: '/checkout',
-  path: '/checkout',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const CartRoute = CartRouteImport.update({
-  id: '/cart',
-  path: '/cart',
   getParentRoute: () => rootRouteImport,
 } as any)
 const BillsRoute = BillsRouteImport.update({
@@ -99,19 +84,34 @@ const AuthenticatedWalletRoute = AuthenticatedWalletRouteImport.update({
   path: '/wallet',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedOrdersRoute = AuthenticatedOrdersRouteImport.update({
+  id: '/orders',
+  path: '/orders',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedCheckoutRoute = AuthenticatedCheckoutRouteImport.update({
+  id: '/checkout',
+  path: '/checkout',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedCartRoute = AuthenticatedCartRouteImport.update({
+  id: '/cart',
+  path: '/cart',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
   '/auth': typeof AuthRoute
   '/bills': typeof BillsRoute
-  '/cart': typeof CartRoute
-  '/checkout': typeof CheckoutRoute
-  '/orders': typeof OrdersRoute
   '/profile': typeof ProfileRoute
   '/referral': typeof ReferralRoute
   '/seller': typeof SellerRoute
   '/services': typeof ServicesRoute
+  '/cart': typeof AuthenticatedCartRoute
+  '/checkout': typeof AuthenticatedCheckoutRoute
+  '/orders': typeof AuthenticatedOrdersRoute
   '/wallet': typeof AuthenticatedWalletRoute
   '/marketplace/$category': typeof MarketplaceCategoryRoute
   '/marketplace/': typeof MarketplaceIndexRoute
@@ -121,13 +121,13 @@ export interface FileRoutesByTo {
   '/admin': typeof AdminRoute
   '/auth': typeof AuthRoute
   '/bills': typeof BillsRoute
-  '/cart': typeof CartRoute
-  '/checkout': typeof CheckoutRoute
-  '/orders': typeof OrdersRoute
   '/profile': typeof ProfileRoute
   '/referral': typeof ReferralRoute
   '/seller': typeof SellerRoute
   '/services': typeof ServicesRoute
+  '/cart': typeof AuthenticatedCartRoute
+  '/checkout': typeof AuthenticatedCheckoutRoute
+  '/orders': typeof AuthenticatedOrdersRoute
   '/wallet': typeof AuthenticatedWalletRoute
   '/marketplace/$category': typeof MarketplaceCategoryRoute
   '/marketplace': typeof MarketplaceIndexRoute
@@ -139,13 +139,13 @@ export interface FileRoutesById {
   '/admin': typeof AdminRoute
   '/auth': typeof AuthRoute
   '/bills': typeof BillsRoute
-  '/cart': typeof CartRoute
-  '/checkout': typeof CheckoutRoute
-  '/orders': typeof OrdersRoute
   '/profile': typeof ProfileRoute
   '/referral': typeof ReferralRoute
   '/seller': typeof SellerRoute
   '/services': typeof ServicesRoute
+  '/_authenticated/cart': typeof AuthenticatedCartRoute
+  '/_authenticated/checkout': typeof AuthenticatedCheckoutRoute
+  '/_authenticated/orders': typeof AuthenticatedOrdersRoute
   '/_authenticated/wallet': typeof AuthenticatedWalletRoute
   '/marketplace/$category': typeof MarketplaceCategoryRoute
   '/marketplace/': typeof MarketplaceIndexRoute
@@ -157,13 +157,13 @@ export interface FileRouteTypes {
     | '/admin'
     | '/auth'
     | '/bills'
-    | '/cart'
-    | '/checkout'
-    | '/orders'
     | '/profile'
     | '/referral'
     | '/seller'
     | '/services'
+    | '/cart'
+    | '/checkout'
+    | '/orders'
     | '/wallet'
     | '/marketplace/$category'
     | '/marketplace/'
@@ -173,13 +173,13 @@ export interface FileRouteTypes {
     | '/admin'
     | '/auth'
     | '/bills'
-    | '/cart'
-    | '/checkout'
-    | '/orders'
     | '/profile'
     | '/referral'
     | '/seller'
     | '/services'
+    | '/cart'
+    | '/checkout'
+    | '/orders'
     | '/wallet'
     | '/marketplace/$category'
     | '/marketplace'
@@ -190,13 +190,13 @@ export interface FileRouteTypes {
     | '/admin'
     | '/auth'
     | '/bills'
-    | '/cart'
-    | '/checkout'
-    | '/orders'
     | '/profile'
     | '/referral'
     | '/seller'
     | '/services'
+    | '/_authenticated/cart'
+    | '/_authenticated/checkout'
+    | '/_authenticated/orders'
     | '/_authenticated/wallet'
     | '/marketplace/$category'
     | '/marketplace/'
@@ -208,9 +208,6 @@ export interface RootRouteChildren {
   AdminRoute: typeof AdminRoute
   AuthRoute: typeof AuthRoute
   BillsRoute: typeof BillsRoute
-  CartRoute: typeof CartRoute
-  CheckoutRoute: typeof CheckoutRoute
-  OrdersRoute: typeof OrdersRoute
   ProfileRoute: typeof ProfileRoute
   ReferralRoute: typeof ReferralRoute
   SellerRoute: typeof SellerRoute
@@ -247,27 +244,6 @@ declare module '@tanstack/react-router' {
       path: '/profile'
       fullPath: '/profile'
       preLoaderRoute: typeof ProfileRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/orders': {
-      id: '/orders'
-      path: '/orders'
-      fullPath: '/orders'
-      preLoaderRoute: typeof OrdersRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/checkout': {
-      id: '/checkout'
-      path: '/checkout'
-      fullPath: '/checkout'
-      preLoaderRoute: typeof CheckoutRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/cart': {
-      id: '/cart'
-      path: '/cart'
-      fullPath: '/cart'
-      preLoaderRoute: typeof CartRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/bills': {
@@ -326,14 +302,41 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedWalletRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/orders': {
+      id: '/_authenticated/orders'
+      path: '/orders'
+      fullPath: '/orders'
+      preLoaderRoute: typeof AuthenticatedOrdersRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/checkout': {
+      id: '/_authenticated/checkout'
+      path: '/checkout'
+      fullPath: '/checkout'
+      preLoaderRoute: typeof AuthenticatedCheckoutRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/cart': {
+      id: '/_authenticated/cart'
+      path: '/cart'
+      fullPath: '/cart'
+      preLoaderRoute: typeof AuthenticatedCartRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
   }
 }
 
 interface AuthenticatedRouteRouteChildren {
+  AuthenticatedCartRoute: typeof AuthenticatedCartRoute
+  AuthenticatedCheckoutRoute: typeof AuthenticatedCheckoutRoute
+  AuthenticatedOrdersRoute: typeof AuthenticatedOrdersRoute
   AuthenticatedWalletRoute: typeof AuthenticatedWalletRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
+  AuthenticatedCartRoute: AuthenticatedCartRoute,
+  AuthenticatedCheckoutRoute: AuthenticatedCheckoutRoute,
+  AuthenticatedOrdersRoute: AuthenticatedOrdersRoute,
   AuthenticatedWalletRoute: AuthenticatedWalletRoute,
 }
 
@@ -346,9 +349,6 @@ const rootRouteChildren: RootRouteChildren = {
   AdminRoute: AdminRoute,
   AuthRoute: AuthRoute,
   BillsRoute: BillsRoute,
-  CartRoute: CartRoute,
-  CheckoutRoute: CheckoutRoute,
-  OrdersRoute: OrdersRoute,
   ProfileRoute: ProfileRoute,
   ReferralRoute: ReferralRoute,
   SellerRoute: SellerRoute,
