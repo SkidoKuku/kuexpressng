@@ -24,7 +24,7 @@ export const placeOrder = createServerFn({ method: "POST" })
       _delivery_address: data.delivery_address,
       _delivery_city: data.delivery_city,
       _delivery_state: data.delivery_state,
-      _notes: data.notes ?? null,
+      _notes: data.notes ?? undefined,
       _payment_method: data.payment_method,
     });
     if (error) throw new Error(error.message);
