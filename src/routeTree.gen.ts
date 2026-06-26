@@ -13,9 +13,6 @@ import { Route as ServicesRouteImport } from './routes/services'
 import { Route as SellerRouteImport } from './routes/seller'
 import { Route as ReferralRouteImport } from './routes/referral'
 import { Route as ProfileRouteImport } from './routes/profile'
-import { Route as OrdersRouteImport } from './routes/orders'
-import { Route as CheckoutRouteImport } from './routes/checkout'
-import { Route as CartRouteImport } from './routes/cart'
 import { Route as BillsRouteImport } from './routes/bills'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as AdminRouteImport } from './routes/admin'
@@ -43,21 +40,6 @@ const ReferralRoute = ReferralRouteImport.update({
 const ProfileRoute = ProfileRouteImport.update({
   id: '/profile',
   path: '/profile',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const OrdersRoute = OrdersRouteImport.update({
-  id: '/orders',
-  path: '/orders',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const CheckoutRoute = CheckoutRouteImport.update({
-  id: '/checkout',
-  path: '/checkout',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const CartRoute = CartRouteImport.update({
-  id: '/cart',
-  path: '/cart',
   getParentRoute: () => rootRouteImport,
 } as any)
 const BillsRoute = BillsRouteImport.update({
@@ -105,9 +87,6 @@ export interface FileRoutesByFullPath {
   '/admin': typeof AdminRoute
   '/auth': typeof AuthRoute
   '/bills': typeof BillsRoute
-  '/cart': typeof CartRoute
-  '/checkout': typeof CheckoutRoute
-  '/orders': typeof OrdersRoute
   '/profile': typeof ProfileRoute
   '/referral': typeof ReferralRoute
   '/seller': typeof SellerRoute
@@ -121,9 +100,6 @@ export interface FileRoutesByTo {
   '/admin': typeof AdminRoute
   '/auth': typeof AuthRoute
   '/bills': typeof BillsRoute
-  '/cart': typeof CartRoute
-  '/checkout': typeof CheckoutRoute
-  '/orders': typeof OrdersRoute
   '/profile': typeof ProfileRoute
   '/referral': typeof ReferralRoute
   '/seller': typeof SellerRoute
@@ -139,9 +115,6 @@ export interface FileRoutesById {
   '/admin': typeof AdminRoute
   '/auth': typeof AuthRoute
   '/bills': typeof BillsRoute
-  '/cart': typeof CartRoute
-  '/checkout': typeof CheckoutRoute
-  '/orders': typeof OrdersRoute
   '/profile': typeof ProfileRoute
   '/referral': typeof ReferralRoute
   '/seller': typeof SellerRoute
@@ -157,9 +130,6 @@ export interface FileRouteTypes {
     | '/admin'
     | '/auth'
     | '/bills'
-    | '/cart'
-    | '/checkout'
-    | '/orders'
     | '/profile'
     | '/referral'
     | '/seller'
@@ -173,9 +143,6 @@ export interface FileRouteTypes {
     | '/admin'
     | '/auth'
     | '/bills'
-    | '/cart'
-    | '/checkout'
-    | '/orders'
     | '/profile'
     | '/referral'
     | '/seller'
@@ -190,9 +157,6 @@ export interface FileRouteTypes {
     | '/admin'
     | '/auth'
     | '/bills'
-    | '/cart'
-    | '/checkout'
-    | '/orders'
     | '/profile'
     | '/referral'
     | '/seller'
@@ -208,9 +172,6 @@ export interface RootRouteChildren {
   AdminRoute: typeof AdminRoute
   AuthRoute: typeof AuthRoute
   BillsRoute: typeof BillsRoute
-  CartRoute: typeof CartRoute
-  CheckoutRoute: typeof CheckoutRoute
-  OrdersRoute: typeof OrdersRoute
   ProfileRoute: typeof ProfileRoute
   ReferralRoute: typeof ReferralRoute
   SellerRoute: typeof SellerRoute
@@ -247,27 +208,6 @@ declare module '@tanstack/react-router' {
       path: '/profile'
       fullPath: '/profile'
       preLoaderRoute: typeof ProfileRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/orders': {
-      id: '/orders'
-      path: '/orders'
-      fullPath: '/orders'
-      preLoaderRoute: typeof OrdersRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/checkout': {
-      id: '/checkout'
-      path: '/checkout'
-      fullPath: '/checkout'
-      preLoaderRoute: typeof CheckoutRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/cart': {
-      id: '/cart'
-      path: '/cart'
-      fullPath: '/cart'
-      preLoaderRoute: typeof CartRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/bills': {
@@ -346,9 +286,6 @@ const rootRouteChildren: RootRouteChildren = {
   AdminRoute: AdminRoute,
   AuthRoute: AuthRoute,
   BillsRoute: BillsRoute,
-  CartRoute: CartRoute,
-  CheckoutRoute: CheckoutRoute,
-  OrdersRoute: OrdersRoute,
   ProfileRoute: ProfileRoute,
   ReferralRoute: ReferralRoute,
   SellerRoute: SellerRoute,
