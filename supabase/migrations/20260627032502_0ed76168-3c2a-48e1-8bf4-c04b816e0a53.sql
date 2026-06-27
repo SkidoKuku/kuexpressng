@@ -1,0 +1,2 @@
+REVOKE EXECUTE ON FUNCTION public.wallet_transact(uuid, tx_type, tx_category, bigint, text, text, jsonb) FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION public.place_order_from_cart(uuid, text, text, text, text, text, text, text) FROM PUBLIC, anon, authenticated;

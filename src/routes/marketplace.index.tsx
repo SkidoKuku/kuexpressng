@@ -1,12 +1,13 @@
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { AppShell } from "@/components/kx/AppShell";
 import { formatNaira } from "@/lib/mock-data";
-import { Star, SlidersHorizontal, Loader2, Plus } from "lucide-react";
+import { Star, SlidersHorizontal, Loader2, Plus, ShoppingBasket } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { listCategories, listProducts } from "@/lib/marketplace.functions";
 import { addToCart } from "@/lib/cart.functions";
 import { useAuth } from "@/hooks/use-auth";
+import { categoryIcons, iconForProduct } from "@/lib/icon-maps";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/marketplace/")({
@@ -58,17 +59,22 @@ function Marketplace() {
         </div>
 
         <div className="flex gap-3 overflow-x-auto pb-3 -mx-4 px-4 md:mx-0 md:px-0 md:flex-wrap">
-          {categories.map((c) => (
-            <Link
-              key={c.slug}
-              to="/marketplace/$category"
-              params={{ category: c.slug }}
-              className="shrink-0 bg-card rounded-full pl-1 pr-4 py-1 shadow-card flex items-center gap-2"
-            >
-              <span className={`h-8 w-8 rounded-full bg-gradient-to-br ${c.color} grid place-items-center text-base`}>{c.emoji}</span>
-              <span className="text-sm font-medium">{c.name}</span>
-            </Link>
-          ))}
+          {categories.map((c) => {
+            const Icon = categoryIcons[c.slug] ?? ShoppingBasket;
+            return (
+              <Link
+                key={c.slug}
+                to="/marketplace/$category"
+                params={{ category: c.slug }}
+                className="shrink-0 bg-card rounded-full pl-1 pr-4 py-1 shadow-card flex items-center gap-2"
+              >
+                <span className={`h-8 w-8 rounded-full bg-gradient-to-br ${c.color} text-white grid place-items-center`}>
+                  <Icon size={16} />
+                </span>
+                <span className="text-sm font-medium">{c.name}</span>
+              </Link>
+            );
+          })}
         </div>
 
         {isLoading ? (
@@ -80,10 +86,11 @@ function Marketplace() {
               const oldPrice = p.old_price_kobo ? p.old_price_kobo / 100 : null;
               const off = oldPrice ? Math.round(((oldPrice - price) / oldPrice) * 100) : 0;
               const pending = addMut.isPending && addMut.variables === p.id;
+              const Icon = iconForProduct(p.name);
               return (
                 <div key={p.id} className="bg-card rounded-2xl p-3 shadow-card">
-                  <div className="aspect-square rounded-xl bg-gradient-to-br from-muted to-secondary grid place-items-center text-5xl mb-3 relative">
-                    {p.emoji}
+                  <div className="aspect-square rounded-xl bg-gradient-to-br from-primary-soft to-secondary text-primary grid place-items-center mb-3 relative">
+                    <Icon size={48} />
                     {off > 0 && (
                       <span className="absolute top-2 left-2 text-[10px] font-bold bg-accent text-accent-foreground px-2 py-0.5 rounded-full">-{off}%</span>
                     )}

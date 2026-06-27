@@ -1,11 +1,13 @@
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { AppShell } from "@/components/kx/AppShell";
 import { formatNaira } from "@/lib/mock-data";
-import { Plus, ArrowDownLeft, ArrowUpRight, Send, Eye, EyeOff, Loader2 } from "lucide-react";
-import { useState } from "react";
-import { useQuery, useMutation } from "@tanstack/react-query";
+import { Plus, ArrowDownLeft, ArrowUpRight, Send, Eye, EyeOff, Loader2, Smartphone, Wifi, Zap, Tv } from "lucide-react";
+import { useEffect, useState } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { getWalletSummary, fundWalletMock } from "@/lib/wallet.functions";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/use-auth";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated/wallet")({
@@ -17,6 +19,8 @@ function WalletPage() {
   const [hidden, setHidden] = useState(false);
   const [amount, setAmount] = useState(5000);
   const router = useRouter();
+  const { user } = useAuth();
+  const qc = useQueryClient();
   const fetchSummary = useServerFn(getWalletSummary);
   const fund = useServerFn(fundWalletMock);
 
@@ -24,6 +28,24 @@ function WalletPage() {
     queryKey: ["wallet-summary"],
     queryFn: () => fetchSummary(),
   });
+
+  useEffect(() => {
+    if (!user) return;
+    const channel = supabase
+      .channel(`wallet-${user.id}`)
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "wallet_transactions", filter: `user_id=eq.${user.id}` },
+        () => qc.invalidateQueries({ queryKey: ["wallet-summary"] }),
+      )
+      .on(
+        "postgres_changes",
+        { event: "UPDATE", schema: "public", table: "wallets", filter: `user_id=eq.${user.id}` },
+        () => qc.invalidateQueries({ queryKey: ["wallet-summary"] }),
+      )
+      .subscribe();
+    return () => { supabase.removeChannel(channel); };
+  }, [user, qc]);
 
   const fundMut = useMutation({
     mutationFn: (n: number) => fund({ data: { amount_naira: n } }),
@@ -96,10 +118,17 @@ function WalletPage() {
         <div className="mt-6">
           <h2 className="font-semibold mb-3">Pay with wallet</h2>
           <div className="grid grid-cols-4 gap-3">
-            {[{ l: "Airtime", e: "📱" }, { l: "Data", e: "📶" }, { l: "Power", e: "⚡" }, { l: "Cable TV", e: "📺" }].map((s) => (
+            {[
+              { l: "Airtime", Icon: Smartphone },
+              { l: "Data", Icon: Wifi },
+              { l: "Power", Icon: Zap },
+              { l: "Cable TV", Icon: Tv },
+            ].map((s) => (
               <Link key={s.l} to="/bills" className="bg-card rounded-2xl p-3 shadow-card text-center">
-                <div className="text-2xl">{s.e}</div>
-                <div className="text-xs font-medium mt-1">{s.l}</div>
+                <div className="h-10 w-10 mx-auto rounded-xl bg-primary-soft text-primary grid place-items-center">
+                  <s.Icon size={18} />
+                </div>
+                <div className="text-xs font-medium mt-1.5">{s.l}</div>
               </Link>
             ))}
           </div>

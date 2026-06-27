@@ -2,9 +2,13 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { AppShell } from "@/components/kx/AppShell";
 import {
   Smartphone, Wifi, Zap as ElecIcon, Tv, Wallet as WalletIcon, Package,
-  ChevronRight, Star, ShoppingBag, Sparkles, ArrowRight,
+  ChevronRight, Star, Sparkles, ArrowRight, Gift, Bike, ShoppingBasket,
 } from "lucide-react";
-import { categories, products, services, vendors, reviews, formatNaira } from "@/lib/mock-data";
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { listCategories, listProducts, listVendors } from "@/lib/marketplace.functions";
+import { categoryIcons, serviceIcons, iconForProduct } from "@/lib/icon-maps";
+import { services, reviews, formatNaira } from "@/lib/mock-data";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -27,7 +31,21 @@ const quickActions = [
   { label: "Track Order", icon: Package, to: "/orders", tint: "bg-accent-soft text-accent-foreground" },
 ];
 
+const promos = [
+  { title: "Refer & earn ₦500", subtitle: "Invite friends to KuExpress", Icon: Gift },
+  { title: "0% fees on bills", subtitle: "Pay airtime, data, electricity", Icon: ElecIcon },
+  { title: "Free delivery", subtitle: "On orders above ₦25,000", Icon: Bike },
+];
+
 function Home() {
+  const fetchCategories = useServerFn(listCategories);
+  const fetchProducts = useServerFn(listProducts);
+  const fetchVendors = useServerFn(listVendors);
+
+  const { data: categories = [] } = useQuery({ queryKey: ["categories"], queryFn: () => fetchCategories() });
+  const { data: products = [] } = useQuery({ queryKey: ["products", "home"], queryFn: () => fetchProducts({ data: { limit: 8 } }) });
+  const { data: vendors = [] } = useQuery({ queryKey: ["vendors"], queryFn: () => fetchVendors() });
+
   return (
     <AppShell>
       {/* Hero */}
@@ -56,9 +74,17 @@ function Home() {
 
           {/* Promo banners */}
           <div className="mt-6 grid grid-cols-1 md:grid-cols-3 gap-3">
-            <PromoCard title="Refer & earn ₦500" subtitle="Invite friends to KuExpress" emoji="🎁" />
-            <PromoCard title="0% fees on bills" subtitle="Pay airtime, data, electricity" emoji="⚡" />
-            <PromoCard title="Free delivery" subtitle="On orders above ₦25,000" emoji="🛵" />
+            {promos.map((p) => (
+              <div key={p.title} className="rounded-2xl bg-white/10 backdrop-blur border border-white/15 p-4 flex items-center gap-3">
+                <div className="h-10 w-10 grid place-items-center rounded-xl bg-white/15">
+                  <p.Icon size={18} />
+                </div>
+                <div>
+                  <div className="font-semibold text-sm">{p.title}</div>
+                  <div className="text-xs opacity-80">{p.subtitle}</div>
+                </div>
+              </div>
+            ))}
           </div>
         </div>
       </section>
@@ -80,58 +106,89 @@ function Home() {
       {/* Categories */}
       <Section title="Shop by category" link={{ to: "/marketplace", label: "View all" }}>
         <div className="grid grid-cols-4 md:grid-cols-8 gap-3">
-          {categories.map((c) => (
-            <Link
-              key={c.slug}
-              to="/marketplace/$category"
-              params={{ category: c.slug }}
-              className="flex flex-col items-center gap-2"
-            >
-              <div className={`h-16 w-16 md:h-20 md:w-20 rounded-2xl bg-gradient-to-br ${c.color} grid place-items-center text-2xl md:text-3xl shadow-card`}>
-                {c.emoji}
-              </div>
-              <span className="text-xs font-medium text-center">{c.name}</span>
-            </Link>
-          ))}
+          {categories.map((c) => {
+            const Icon = categoryIcons[c.slug] ?? ShoppingBasket;
+            return (
+              <Link
+                key={c.slug}
+                to="/marketplace/$category"
+                params={{ category: c.slug }}
+                className="flex flex-col items-center gap-2"
+              >
+                <div className={`h-16 w-16 md:h-20 md:w-20 rounded-2xl bg-gradient-to-br ${c.color} grid place-items-center text-white shadow-card`}>
+                  <Icon size={28} />
+                </div>
+                <span className="text-xs font-medium text-center">{c.name}</span>
+              </Link>
+            );
+          })}
         </div>
       </Section>
 
       {/* Featured Products */}
       <Section title="Featured products" link={{ to: "/marketplace", label: "Shop all" }}>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-4">
-          {products.slice(0, 8).map((p) => (
-            <ProductCard key={p.id} {...p} />
-          ))}
+          {products.map((p) => {
+            const price = p.price_kobo / 100;
+            const oldPrice = p.old_price_kobo ? p.old_price_kobo / 100 : null;
+            const off = oldPrice ? Math.round(((oldPrice - price) / oldPrice) * 100) : 0;
+            const Icon = iconForProduct(p.name);
+            return (
+              <Link key={p.id} to="/marketplace" className="bg-card rounded-2xl p-3 shadow-card group">
+                <div className="aspect-square rounded-xl bg-gradient-to-br from-primary-soft to-secondary grid place-items-center text-primary mb-3 relative overflow-hidden">
+                  <Icon size={48} />
+                  {off > 0 && (
+                    <span className="absolute top-2 left-2 text-[10px] font-bold bg-accent text-accent-foreground px-2 py-0.5 rounded-full">
+                      -{off}%
+                    </span>
+                  )}
+                </div>
+                <div className="text-xs font-medium line-clamp-2 min-h-[2.2rem]">{p.name}</div>
+                <div className="mt-1.5 flex items-baseline gap-1.5">
+                  <span className="font-bold text-sm">{formatNaira(price)}</span>
+                  {oldPrice && <span className="text-[10px] text-muted-foreground line-through">{formatNaira(oldPrice)}</span>}
+                </div>
+                <div className="mt-1 flex items-center gap-1 text-[10px] text-muted-foreground">
+                  <Star size={10} className="fill-accent text-accent" /> {p.rating} · {p.sold} sold
+                </div>
+              </Link>
+            );
+          })}
         </div>
       </Section>
 
       {/* Services */}
       <Section title="Popular services" link={{ to: "/services", label: "Browse services" }}>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-          {services.slice(0, 4).map((s) => (
-            <div key={s.id} className="bg-card rounded-2xl p-4 shadow-card flex items-center gap-3">
-              <div className="h-12 w-12 rounded-xl bg-primary-soft grid place-items-center text-2xl">
-                {s.icon}
+          {services.slice(0, 4).map((s) => {
+            const Icon = serviceIcons[s.name] ?? ShoppingBasket;
+            return (
+              <div key={s.id} className="bg-card rounded-2xl p-4 shadow-card flex items-center gap-3">
+                <div className="h-12 w-12 rounded-xl bg-primary-soft text-primary grid place-items-center">
+                  <Icon size={20} />
+                </div>
+                <div className="min-w-0">
+                  <div className="font-semibold text-sm truncate">{s.name}</div>
+                  <div className="text-xs text-muted-foreground">From {formatNaira(s.from)}</div>
+                </div>
               </div>
-              <div className="min-w-0">
-                <div className="font-semibold text-sm truncate">{s.name}</div>
-                <div className="text-xs text-muted-foreground">From {formatNaira(s.from)}</div>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </Section>
 
       {/* Top Vendors */}
       <Section title="Top vendors">
         <div className="flex gap-3 overflow-x-auto pb-2 -mx-4 px-4 md:mx-0 md:px-0 md:grid md:grid-cols-4">
-          {vendors.map((v) => (
+          {vendors.slice(0, 4).map((v) => (
             <div key={v.id} className="bg-card rounded-2xl p-4 shadow-card min-w-[180px] flex items-center gap-3">
-              <div className="h-12 w-12 rounded-full bg-accent-soft grid place-items-center text-xl">{v.emoji}</div>
+              <div className="h-12 w-12 rounded-full bg-accent-soft text-accent-foreground grid place-items-center font-bold">
+                {v.name.slice(0, 1)}
+              </div>
               <div>
                 <div className="font-semibold text-sm">{v.name}</div>
                 <div className="text-xs text-muted-foreground flex items-center gap-1">
-                  <Star size={12} className="fill-accent text-accent" /> {v.rating} · {v.products} items
+                  <Star size={12} className="fill-accent text-accent" /> {v.rating}
                 </div>
               </div>
             </div>
@@ -174,18 +231,6 @@ function Home() {
   );
 }
 
-function PromoCard({ title, subtitle, emoji }: { title: string; subtitle: string; emoji: string }) {
-  return (
-    <div className="rounded-2xl bg-white/10 backdrop-blur border border-white/15 p-4 flex items-center gap-3">
-      <div className="h-10 w-10 grid place-items-center rounded-xl bg-white/15 text-xl">{emoji}</div>
-      <div>
-        <div className="font-semibold text-sm">{title}</div>
-        <div className="text-xs opacity-80">{subtitle}</div>
-      </div>
-    </div>
-  );
-}
-
 function Section({ title, link, children }: { title: string; link?: { to: string; label: string }; children: React.ReactNode }) {
   return (
     <section className="mx-auto max-w-6xl px-4 mt-8 md:mt-12">
@@ -199,28 +244,6 @@ function Section({ title, link, children }: { title: string; link?: { to: string
       </div>
       {children}
     </section>
-  );
-}
-
-function ProductCard(p: typeof products[number]) {
-  const off = Math.round(((p.oldPrice - p.price) / p.oldPrice) * 100);
-  return (
-    <Link to="/marketplace" className="bg-card rounded-2xl p-3 shadow-card group">
-      <div className="aspect-square rounded-xl bg-gradient-to-br from-muted to-secondary grid place-items-center text-5xl mb-3 relative overflow-hidden">
-        {p.emoji}
-        <span className="absolute top-2 left-2 text-[10px] font-bold bg-accent text-accent-foreground px-2 py-0.5 rounded-full">
-          -{off}%
-        </span>
-      </div>
-      <div className="text-xs font-medium line-clamp-2 min-h-[2.2rem]">{p.name}</div>
-      <div className="mt-1.5 flex items-baseline gap-1.5">
-        <span className="font-bold text-sm">{formatNaira(p.price)}</span>
-        <span className="text-[10px] text-muted-foreground line-through">{formatNaira(p.oldPrice)}</span>
-      </div>
-      <div className="mt-1 flex items-center gap-1 text-[10px] text-muted-foreground">
-        <Star size={10} className="fill-accent text-accent" /> {p.rating} · {p.sold} sold
-      </div>
-    </Link>
   );
 }
 
@@ -253,6 +276,3 @@ function FooterCol({ title, items }: { title: string; items: string[] }) {
     </div>
   );
 }
-
-// Avoid TS warning for unused
-void ShoppingBag;
