@@ -1,12 +1,14 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import { Home, ShoppingBag, Wallet, Receipt, User, Bell, Search } from "lucide-react";
+import { Home, ShoppingBag, Wallet, Receipt, User, Bell, Search, ShoppingCart } from "lucide-react";
 import { Logo } from "./Logo";
 import { useAuth } from "@/hooks/use-auth";
+import { useCartCount } from "@/hooks/use-cart-count";
 import type { ReactNode } from "react";
 
 const tabs = [
   { to: "/", label: "Home", icon: Home, exact: true },
   { to: "/marketplace", label: "Shop", icon: ShoppingBag },
+  { to: "/cart", label: "Cart", icon: ShoppingCart, badge: true },
   { to: "/bills", label: "Bills", icon: Receipt },
   { to: "/wallet", label: "Wallet", icon: Wallet },
   { to: "/profile", label: "Profile", icon: User },
@@ -15,6 +17,7 @@ const tabs = [
 export function AppShell({ children, hideTopBar = false }: { children: ReactNode; hideTopBar?: boolean }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const { user } = useAuth();
+  const cartCount = useCartCount();
   const initials = (user?.user_metadata?.full_name || user?.email || "KX")
     .split(/\s+|@/).filter(Boolean).slice(0, 2).map((s: string) => s[0]?.toUpperCase()).join("");
 
@@ -32,6 +35,14 @@ export function AppShell({ children, hideTopBar = false }: { children: ReactNode
               />
             </div>
             <div className="flex items-center gap-1">
+              <Link to="/cart" className="h-9 w-9 grid place-items-center rounded-full hover:bg-muted relative" aria-label="Cart">
+                <ShoppingCart size={18} />
+                {cartCount > 0 && (
+                  <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 grid place-items-center rounded-full bg-accent text-accent-foreground text-[10px] font-bold">
+                    {cartCount > 99 ? "99+" : cartCount}
+                  </span>
+                )}
+              </Link>
               <button className="h-9 w-9 grid place-items-center rounded-full hover:bg-muted relative" aria-label="Notifications">
                 <Bell size={18} />
                 <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-accent" />
@@ -52,7 +63,7 @@ export function AppShell({ children, hideTopBar = false }: { children: ReactNode
 
       {/* Mobile bottom nav */}
       <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 glass border-t border-border/60 pb-[env(safe-area-inset-bottom)]">
-        <div className="grid grid-cols-5">
+        <div className="grid grid-cols-6">
           {tabs.map((t) => {
             const active = t.exact ? pathname === t.to : pathname.startsWith(t.to);
             const Icon = t.icon;
@@ -64,8 +75,13 @@ export function AppShell({ children, hideTopBar = false }: { children: ReactNode
                   active ? "text-primary" : "text-muted-foreground"
                 }`}
               >
-                <div className={`h-7 w-12 grid place-items-center rounded-full ${active ? "bg-primary-soft" : ""}`}>
+                <div className={`relative h-7 w-12 grid place-items-center rounded-full ${active ? "bg-primary-soft" : ""}`}>
                   <Icon size={18} />
+                  {t.badge && cartCount > 0 && (
+                    <span className="absolute -top-1 right-1 min-w-[16px] h-[16px] px-1 grid place-items-center rounded-full bg-accent text-accent-foreground text-[9px] font-bold">
+                      {cartCount > 9 ? "9+" : cartCount}
+                    </span>
+                  )}
                 </div>
                 {t.label}
               </Link>
