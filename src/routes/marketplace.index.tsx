@@ -59,17 +59,22 @@ function Marketplace() {
         </div>
 
         <div className="flex gap-3 overflow-x-auto pb-3 -mx-4 px-4 md:mx-0 md:px-0 md:flex-wrap">
-          {categories.map((c) => (
-            <Link
-              key={c.slug}
-              to="/marketplace/$category"
-              params={{ category: c.slug }}
-              className="shrink-0 bg-card rounded-full pl-1 pr-4 py-1 shadow-card flex items-center gap-2"
-            >
-              <span className={`h-8 w-8 rounded-full bg-gradient-to-br ${c.color} grid place-items-center text-base`}>{c.emoji}</span>
-              <span className="text-sm font-medium">{c.name}</span>
-            </Link>
-          ))}
+          {categories.map((c) => {
+            const Icon = categoryIcons[c.slug] ?? ShoppingBasket;
+            return (
+              <Link
+                key={c.slug}
+                to="/marketplace/$category"
+                params={{ category: c.slug }}
+                className="shrink-0 bg-card rounded-full pl-1 pr-4 py-1 shadow-card flex items-center gap-2"
+              >
+                <span className={`h-8 w-8 rounded-full bg-gradient-to-br ${c.color} text-white grid place-items-center`}>
+                  <Icon size={16} />
+                </span>
+                <span className="text-sm font-medium">{c.name}</span>
+              </Link>
+            );
+          })}
         </div>
 
         {isLoading ? (
