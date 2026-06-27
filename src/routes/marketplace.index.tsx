@@ -1,12 +1,13 @@
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { AppShell } from "@/components/kx/AppShell";
 import { formatNaira } from "@/lib/mock-data";
-import { Star, SlidersHorizontal, Loader2, Plus } from "lucide-react";
+import { Star, SlidersHorizontal, Loader2, Plus, ShoppingBasket } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { listCategories, listProducts } from "@/lib/marketplace.functions";
 import { addToCart } from "@/lib/cart.functions";
 import { useAuth } from "@/hooks/use-auth";
+import { categoryIcons, iconForProduct } from "@/lib/icon-maps";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/marketplace/")({
