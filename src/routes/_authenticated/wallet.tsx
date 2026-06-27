@@ -118,10 +118,17 @@ function WalletPage() {
         <div className="mt-6">
           <h2 className="font-semibold mb-3">Pay with wallet</h2>
           <div className="grid grid-cols-4 gap-3">
-            {[{ l: "Airtime", e: "📱" }, { l: "Data", e: "📶" }, { l: "Power", e: "⚡" }, { l: "Cable TV", e: "📺" }].map((s) => (
+            {[
+              { l: "Airtime", Icon: Smartphone },
+              { l: "Data", Icon: Wifi },
+              { l: "Power", Icon: Zap },
+              { l: "Cable TV", Icon: Tv },
+            ].map((s) => (
               <Link key={s.l} to="/bills" className="bg-card rounded-2xl p-3 shadow-card text-center">
-                <div className="text-2xl">{s.e}</div>
-                <div className="text-xs font-medium mt-1">{s.l}</div>
+                <div className="h-10 w-10 mx-auto rounded-xl bg-primary-soft text-primary grid place-items-center">
+                  <s.Icon size={18} />
+                </div>
+                <div className="text-xs font-medium mt-1.5">{s.l}</div>
               </Link>
             ))}
           </div>
