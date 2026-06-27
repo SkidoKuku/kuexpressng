@@ -19,6 +19,8 @@ function WalletPage() {
   const [hidden, setHidden] = useState(false);
   const [amount, setAmount] = useState(5000);
   const router = useRouter();
+  const { user } = useAuth();
+  const qc = useQueryClient();
   const fetchSummary = useServerFn(getWalletSummary);
   const fund = useServerFn(fundWalletMock);
 
@@ -26,6 +28,24 @@ function WalletPage() {
     queryKey: ["wallet-summary"],
     queryFn: () => fetchSummary(),
   });
+
+  useEffect(() => {
+    if (!user) return;
+    const channel = supabase
+      .channel(`wallet-${user.id}`)
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "wallet_transactions", filter: `user_id=eq.${user.id}` },
+        () => qc.invalidateQueries({ queryKey: ["wallet-summary"] }),
+      )
+      .on(
+        "postgres_changes",
+        { event: "UPDATE", schema: "public", table: "wallets", filter: `user_id=eq.${user.id}` },
+        () => qc.invalidateQueries({ queryKey: ["wallet-summary"] }),
+      )
+      .subscribe();
+    return () => { supabase.removeChannel(channel); };
+  }, [user, qc]);
 
   const fundMut = useMutation({
     mutationFn: (n: number) => fund({ data: { amount_naira: n } }),
