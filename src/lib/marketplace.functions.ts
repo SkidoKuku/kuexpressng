@@ -34,7 +34,7 @@ export const listProducts = createServerFn({ method: "GET" })
     const sb = publicClient();
     let q = sb
       .from("products")
-      .select("id,name,slug,price_kobo,old_price_kobo,emoji,rating,sold,category_slug,vendor:vendors(name,slug,emoji,rating)")
+      .select("id,name,slug,price_kobo,old_price_kobo,emoji,image_url,rating,sold,category_slug,vendor:vendors(name,slug,emoji,rating)")
       .eq("is_active", true)
       .order("sold", { ascending: false })
       .limit(data.limit);
