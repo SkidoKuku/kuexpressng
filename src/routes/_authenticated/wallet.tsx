@@ -1,11 +1,12 @@
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { AppShell } from "@/components/kx/AppShell";
 import { formatNaira } from "@/lib/mock-data";
-import { Plus, ArrowDownLeft, ArrowUpRight, Send, Eye, EyeOff, Loader2, Smartphone, Wifi, Zap, Tv } from "lucide-react";
+import { Plus, ArrowDownLeft, ArrowUpRight, Send, Eye, EyeOff, Loader2, Smartphone, Wifi, Zap, Tv, CreditCard } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { getWalletSummary, fundWalletMock } from "@/lib/wallet.functions";
+import { getWalletSummary } from "@/lib/wallet.functions";
+import { initPaystackFunding } from "@/lib/paystack.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { toast } from "sonner";
@@ -22,7 +23,7 @@ function WalletPage() {
   const { user } = useAuth();
   const qc = useQueryClient();
   const fetchSummary = useServerFn(getWalletSummary);
-  const fund = useServerFn(fundWalletMock);
+  const initPaystack = useServerFn(initPaystackFunding);
 
   const { data, isLoading, refetch } = useQuery({
     queryKey: ["wallet-summary"],
@@ -48,11 +49,10 @@ function WalletPage() {
   }, [user, qc]);
 
   const fundMut = useMutation({
-    mutationFn: (n: number) => fund({ data: { amount_naira: n } }),
-    onSuccess: () => {
-      toast.success(`Wallet funded with ${formatNaira(amount)}`);
-      refetch();
-      router.invalidate();
+    mutationFn: (n: number) => initPaystack({ data: { amount_naira: n } }),
+    onSuccess: (r) => {
+      toast.success("Redirecting to Paystack…");
+      window.location.href = r.authorization_url;
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -94,13 +94,13 @@ function WalletPage() {
         {/* Fund wallet */}
         <div id="fund-card" className="mt-6 bg-card rounded-2xl p-5 shadow-card">
           <h2 className="font-semibold mb-1">Add funds</h2>
-          <p className="text-xs text-muted-foreground mb-4">Test top-up. Paystack checkout is coming next.</p>
+          <p className="text-xs text-muted-foreground mb-4">Secure top-up powered by Paystack — card, bank transfer, USSD.</p>
           <input
             type="number" value={amount} onChange={(e) => setAmount(Number(e.target.value))}
             className="w-full rounded-xl border border-input bg-background px-4 py-2.5 text-sm"
           />
           <div className="mt-2 flex flex-wrap gap-2">
-            {[1000, 2000, 5000, 10000, 20000].map((v) => (
+            {[1000, 2000, 5000, 10000, 20000, 50000].map((v) => (
               <button key={v} onClick={() => setAmount(v)} className="rounded-full bg-muted px-3 py-1 text-xs font-medium hover:bg-primary-soft hover:text-primary">
                 {formatNaira(v)}
               </button>
@@ -108,10 +108,11 @@ function WalletPage() {
           </div>
           <button
             onClick={() => fundMut.mutate(amount)}
-            disabled={fundMut.isPending || amount <= 0}
+            disabled={fundMut.isPending || amount < 100}
             className="mt-3 w-full rounded-full bg-primary text-primary-foreground font-semibold py-3 text-sm inline-flex items-center justify-center gap-2 disabled:opacity-50"
           >
-            {fundMut.isPending && <Loader2 size={14} className="animate-spin" />} Fund {formatNaira(amount)}
+            {fundMut.isPending ? <Loader2 size={14} className="animate-spin" /> : <CreditCard size={14} />}
+            Pay {formatNaira(amount)} with Paystack
           </button>
         </div>
 
