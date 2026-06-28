@@ -41,7 +41,7 @@ export const fundWalletMock = createServerFn({ method: "POST" })
   });
 
 const paySchema = z.object({
-  category: z.enum(["airtime", "data", "electricity", "tv", "internet"]),
+  category: z.enum(["airtime", "data", "electricity", "tv", "internet", "betting"]),
   provider: z.string().min(1).max(50),
   recipient: z.string().min(3).max(60),
   amount_naira: z.number().int().positive().max(500_000),

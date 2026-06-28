@@ -24,6 +24,8 @@ import { Route as AuthenticatedWalletRouteImport } from './routes/_authenticated
 import { Route as AuthenticatedOrdersRouteImport } from './routes/_authenticated/orders'
 import { Route as AuthenticatedCheckoutRouteImport } from './routes/_authenticated/checkout'
 import { Route as AuthenticatedCartRouteImport } from './routes/_authenticated/cart'
+import { Route as AuthenticatedWalletPaystackCallbackRouteImport } from './routes/_authenticated/wallet.paystack-callback'
+import { Route as ApiPublicWebhooksPaystackRouteImport } from './routes/api/public/webhooks/paystack'
 
 const ServicesRoute = ServicesRouteImport.update({
   id: '/services',
@@ -99,6 +101,18 @@ const AuthenticatedCartRoute = AuthenticatedCartRouteImport.update({
   path: '/cart',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedWalletPaystackCallbackRoute =
+  AuthenticatedWalletPaystackCallbackRouteImport.update({
+    id: '/paystack-callback',
+    path: '/paystack-callback',
+    getParentRoute: () => AuthenticatedWalletRoute,
+  } as any)
+const ApiPublicWebhooksPaystackRoute =
+  ApiPublicWebhooksPaystackRouteImport.update({
+    id: '/api/public/webhooks/paystack',
+    path: '/api/public/webhooks/paystack',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -112,9 +126,11 @@ export interface FileRoutesByFullPath {
   '/cart': typeof AuthenticatedCartRoute
   '/checkout': typeof AuthenticatedCheckoutRoute
   '/orders': typeof AuthenticatedOrdersRoute
-  '/wallet': typeof AuthenticatedWalletRoute
+  '/wallet': typeof AuthenticatedWalletRouteWithChildren
   '/marketplace/$category': typeof MarketplaceCategoryRoute
   '/marketplace/': typeof MarketplaceIndexRoute
+  '/wallet/paystack-callback': typeof AuthenticatedWalletPaystackCallbackRoute
+  '/api/public/webhooks/paystack': typeof ApiPublicWebhooksPaystackRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -128,9 +144,11 @@ export interface FileRoutesByTo {
   '/cart': typeof AuthenticatedCartRoute
   '/checkout': typeof AuthenticatedCheckoutRoute
   '/orders': typeof AuthenticatedOrdersRoute
-  '/wallet': typeof AuthenticatedWalletRoute
+  '/wallet': typeof AuthenticatedWalletRouteWithChildren
   '/marketplace/$category': typeof MarketplaceCategoryRoute
   '/marketplace': typeof MarketplaceIndexRoute
+  '/wallet/paystack-callback': typeof AuthenticatedWalletPaystackCallbackRoute
+  '/api/public/webhooks/paystack': typeof ApiPublicWebhooksPaystackRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -146,9 +164,11 @@ export interface FileRoutesById {
   '/_authenticated/cart': typeof AuthenticatedCartRoute
   '/_authenticated/checkout': typeof AuthenticatedCheckoutRoute
   '/_authenticated/orders': typeof AuthenticatedOrdersRoute
-  '/_authenticated/wallet': typeof AuthenticatedWalletRoute
+  '/_authenticated/wallet': typeof AuthenticatedWalletRouteWithChildren
   '/marketplace/$category': typeof MarketplaceCategoryRoute
   '/marketplace/': typeof MarketplaceIndexRoute
+  '/_authenticated/wallet/paystack-callback': typeof AuthenticatedWalletPaystackCallbackRoute
+  '/api/public/webhooks/paystack': typeof ApiPublicWebhooksPaystackRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -167,6 +187,8 @@ export interface FileRouteTypes {
     | '/wallet'
     | '/marketplace/$category'
     | '/marketplace/'
+    | '/wallet/paystack-callback'
+    | '/api/public/webhooks/paystack'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -183,6 +205,8 @@ export interface FileRouteTypes {
     | '/wallet'
     | '/marketplace/$category'
     | '/marketplace'
+    | '/wallet/paystack-callback'
+    | '/api/public/webhooks/paystack'
   id:
     | '__root__'
     | '/'
@@ -200,6 +224,8 @@ export interface FileRouteTypes {
     | '/_authenticated/wallet'
     | '/marketplace/$category'
     | '/marketplace/'
+    | '/_authenticated/wallet/paystack-callback'
+    | '/api/public/webhooks/paystack'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -214,6 +240,7 @@ export interface RootRouteChildren {
   ServicesRoute: typeof ServicesRoute
   MarketplaceCategoryRoute: typeof MarketplaceCategoryRoute
   MarketplaceIndexRoute: typeof MarketplaceIndexRoute
+  ApiPublicWebhooksPaystackRoute: typeof ApiPublicWebhooksPaystackRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -323,21 +350,47 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedCartRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/wallet/paystack-callback': {
+      id: '/_authenticated/wallet/paystack-callback'
+      path: '/paystack-callback'
+      fullPath: '/wallet/paystack-callback'
+      preLoaderRoute: typeof AuthenticatedWalletPaystackCallbackRouteImport
+      parentRoute: typeof AuthenticatedWalletRoute
+    }
+    '/api/public/webhooks/paystack': {
+      id: '/api/public/webhooks/paystack'
+      path: '/api/public/webhooks/paystack'
+      fullPath: '/api/public/webhooks/paystack'
+      preLoaderRoute: typeof ApiPublicWebhooksPaystackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
+
+interface AuthenticatedWalletRouteChildren {
+  AuthenticatedWalletPaystackCallbackRoute: typeof AuthenticatedWalletPaystackCallbackRoute
+}
+
+const AuthenticatedWalletRouteChildren: AuthenticatedWalletRouteChildren = {
+  AuthenticatedWalletPaystackCallbackRoute:
+    AuthenticatedWalletPaystackCallbackRoute,
+}
+
+const AuthenticatedWalletRouteWithChildren =
+  AuthenticatedWalletRoute._addFileChildren(AuthenticatedWalletRouteChildren)
 
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedCartRoute: typeof AuthenticatedCartRoute
   AuthenticatedCheckoutRoute: typeof AuthenticatedCheckoutRoute
   AuthenticatedOrdersRoute: typeof AuthenticatedOrdersRoute
-  AuthenticatedWalletRoute: typeof AuthenticatedWalletRoute
+  AuthenticatedWalletRoute: typeof AuthenticatedWalletRouteWithChildren
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedCartRoute: AuthenticatedCartRoute,
   AuthenticatedCheckoutRoute: AuthenticatedCheckoutRoute,
   AuthenticatedOrdersRoute: AuthenticatedOrdersRoute,
-  AuthenticatedWalletRoute: AuthenticatedWalletRoute,
+  AuthenticatedWalletRoute: AuthenticatedWalletRouteWithChildren,
 }
 
 const AuthenticatedRouteRouteWithChildren =
@@ -355,6 +408,7 @@ const rootRouteChildren: RootRouteChildren = {
   ServicesRoute: ServicesRoute,
   MarketplaceCategoryRoute: MarketplaceCategoryRoute,
   MarketplaceIndexRoute: MarketplaceIndexRoute,
+  ApiPublicWebhooksPaystackRoute: ApiPublicWebhooksPaystackRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

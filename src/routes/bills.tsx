@@ -1,7 +1,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { AppShell } from "@/components/kx/AppShell";
 import { useState } from "react";
-import { Smartphone, Wifi, Zap, Tv, Globe, ChevronRight, Check, Loader2 } from "lucide-react";
+import { Smartphone, Wifi, Zap, Tv, Globe, Dice5, ChevronRight, Check, Loader2 } from "lucide-react";
 import { formatNaira } from "@/lib/mock-data";
 import { useAuth } from "@/hooks/use-auth";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -15,11 +15,12 @@ export const Route = createFileRoute("/bills")({
 });
 
 const tabs = [
-  { id: "airtime", label: "Airtime", icon: Smartphone, providers: ["MTN", "Airtel", "Glo", "9mobile"] },
-  { id: "data", label: "Data", icon: Wifi, providers: ["MTN", "Airtel", "Glo", "9mobile"] },
-  { id: "electricity", label: "Electricity", icon: Zap, providers: ["EKEDC", "IKEDC", "AEDC", "PHED", "KEDCO", "EEDC", "IBEDC", "JED", "KAEDCO", "BEDC", "YEDC"] },
-  { id: "tv", label: "Cable TV", icon: Tv, providers: ["DSTV", "GOtv", "Startimes", "Showmax"] },
-  { id: "internet", label: "Internet", icon: Globe, providers: ["Spectranet", "Smile", "Swift", "ipNX"] },
+  { id: "airtime", label: "Airtime", icon: Smartphone, providers: ["MTN", "Airtel", "Glo", "9mobile"], recipientLabel: "Phone Number", placeholder: "0801 234 5678" },
+  { id: "data", label: "Data", icon: Wifi, providers: ["MTN", "Airtel", "Glo", "9mobile"], recipientLabel: "Phone Number", placeholder: "0801 234 5678" },
+  { id: "electricity", label: "Electricity", icon: Zap, providers: ["EKEDC", "IKEDC", "AEDC", "PHED", "KEDCO", "EEDC", "IBEDC", "JED", "KAEDCO", "BEDC", "YEDC"], recipientLabel: "Meter Number", placeholder: "0123456789" },
+  { id: "tv", label: "Cable TV", icon: Tv, providers: ["DSTV", "GOtv", "Startimes", "Showmax"], recipientLabel: "Smartcard Number", placeholder: "1234567890" },
+  { id: "internet", label: "Internet", icon: Globe, providers: ["Spectranet", "Smile", "Swift", "ipNX"], recipientLabel: "Account / Username", placeholder: "user@example" },
+  { id: "betting", label: "Sports Betting", icon: Dice5, providers: ["SportyBet", "Bet9ja", "BetKing", "MSport", "1xBet", "BangBet", "NairaBet", "22Bet", "Betway", "Football.com", "iLOT Bet", "Parimatch"], recipientLabel: "Betting User ID", placeholder: "Your betting account ID" },
 ];
 
 function BillsPage() {
@@ -43,7 +44,7 @@ function BillsPage() {
 
   const payMut = useMutation({
     mutationFn: () => pay({ data: {
-      category: active as "airtime" | "data" | "electricity" | "tv" | "internet",
+      category: active as "airtime" | "data" | "electricity" | "tv" | "internet" | "betting",
       provider: provider ?? tab.providers[0],
       recipient,
       amount_naira: amount,
@@ -104,10 +105,10 @@ function BillsPage() {
               </div>
             </Field>
 
-            <Field label={active === "electricity" ? "Meter Number" : active === "tv" ? "Smartcard Number" : "Phone Number"}>
+            <Field label={tab.recipientLabel}>
               <input
                 value={recipient} onChange={(e) => setRecipient(e.target.value)}
-                placeholder={active === "electricity" ? "0123456789" : "0801 234 5678"}
+                placeholder={tab.placeholder}
                 className="w-full rounded-xl border border-input bg-background px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-ring"
               />
             </Field>

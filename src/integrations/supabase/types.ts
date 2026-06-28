@@ -200,6 +200,56 @@ export type Database = {
         }
         Relationships: []
       }
+      paystack_transactions: {
+        Row: {
+          amount_kobo: number
+          channel: string | null
+          created_at: string
+          id: string
+          metadata: Json
+          paystack_id: number | null
+          reference: string
+          status: string
+          updated_at: string
+          user_id: string
+          wallet_tx_id: string | null
+        }
+        Insert: {
+          amount_kobo: number
+          channel?: string | null
+          created_at?: string
+          id?: string
+          metadata?: Json
+          paystack_id?: number | null
+          reference: string
+          status?: string
+          updated_at?: string
+          user_id: string
+          wallet_tx_id?: string | null
+        }
+        Update: {
+          amount_kobo?: number
+          channel?: string | null
+          created_at?: string
+          id?: string
+          metadata?: Json
+          paystack_id?: number | null
+          reference?: string
+          status?: string
+          updated_at?: string
+          user_id?: string
+          wallet_tx_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "paystack_transactions_wallet_tx_id_fkey"
+            columns: ["wallet_tx_id"]
+            isOneToOne: false
+            referencedRelation: "wallet_transactions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       products: {
         Row: {
           category_slug: string
@@ -539,6 +589,7 @@ export type Database = {
         | "withdrawal"
         | "refund"
         | "marketplace"
+        | "betting"
       tx_status: "pending" | "success" | "failed" | "reversed"
       tx_type: "credit" | "debit"
     }
@@ -682,6 +733,7 @@ export const Constants = {
         "withdrawal",
         "refund",
         "marketplace",
+        "betting",
       ],
       tx_status: ["pending", "success", "failed", "reversed"],
       tx_type: ["credit", "debit"],

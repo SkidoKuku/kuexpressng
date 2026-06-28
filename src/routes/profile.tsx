@@ -2,7 +2,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { AppShell } from "@/components/kx/AppShell";
 import {
   User, MapPin, Bell, Settings, Receipt, Heart, Gift, Store,
-  Shield, LogOut, ChevronRight, BarChart3,
+  Shield, LogOut, ChevronRight,
 } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
@@ -31,7 +31,6 @@ const sections = [
     items: [
       { icon: Gift, label: "Referral & rewards", to: "/referral" },
       { icon: Store, label: "Seller dashboard", to: "/seller" },
-      { icon: BarChart3, label: "Admin dashboard", to: "/admin" },
     ],
   },
   {
