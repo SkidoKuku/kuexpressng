@@ -87,10 +87,12 @@ export type Database = {
           line_total_kobo: number
           name: string
           order_id: string
+          platform_fee_kobo: number
           product_id: string | null
           qty: number
           unit_price_kobo: number
           vendor_id: string | null
+          vendor_payout_kobo: number
         }
         Insert: {
           created_at?: string
@@ -99,10 +101,12 @@ export type Database = {
           line_total_kobo: number
           name: string
           order_id: string
+          platform_fee_kobo?: number
           product_id?: string | null
           qty: number
           unit_price_kobo: number
           vendor_id?: string | null
+          vendor_payout_kobo?: number
         }
         Update: {
           created_at?: string
@@ -111,10 +115,12 @@ export type Database = {
           line_total_kobo?: number
           name?: string
           order_id?: string
+          platform_fee_kobo?: number
           product_id?: string | null
           qty?: number
           unit_price_kobo?: number
           vendor_id?: string | null
+          vendor_payout_kobo?: number
         }
         Relationships: [
           {
@@ -257,6 +263,7 @@ export type Database = {
           description: string | null
           emoji: string
           id: string
+          image_url: string | null
           is_active: boolean
           name: string
           old_price_kobo: number | null
@@ -274,6 +281,7 @@ export type Database = {
           description?: string | null
           emoji?: string
           id?: string
+          image_url?: string | null
           is_active?: boolean
           name: string
           old_price_kobo?: number | null
@@ -291,6 +299,7 @@ export type Database = {
           description?: string | null
           emoji?: string
           id?: string
+          image_url?: string | null
           is_active?: boolean
           name?: string
           old_price_kobo?: number | null
@@ -590,6 +599,7 @@ export type Database = {
         | "refund"
         | "marketplace"
         | "betting"
+        | "sale_payout"
       tx_status: "pending" | "success" | "failed" | "reversed"
       tx_type: "credit" | "debit"
     }
@@ -734,6 +744,7 @@ export const Constants = {
         "refund",
         "marketplace",
         "betting",
+        "sale_payout",
       ],
       tx_status: ["pending", "success", "failed", "reversed"],
       tx_type: ["credit", "debit"],
