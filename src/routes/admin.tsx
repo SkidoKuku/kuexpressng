@@ -2,7 +2,7 @@ import { createFileRoute, redirect } from "@tanstack/react-router";
 import { AppShell } from "@/components/kx/AppShell";
 import { formatNaira } from "@/lib/mock-data";
 import {
-  Users, Store, ShoppingBag, DollarSign, AlertCircle,
+  Users, Store, ShoppingBag, DollarSign, TrendingUp, AlertCircle,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 
