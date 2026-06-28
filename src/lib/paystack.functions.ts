@@ -95,8 +95,9 @@ export const verifyPaystackFunding = createServerFn({ method: "POST" })
     }
 
     if (Number(tx.amount) !== Number(intent.amount_kobo)) {
+      const meta = (intent.metadata && typeof intent.metadata === "object" ? intent.metadata : {}) as Record<string, unknown>;
       await supabaseAdmin.from("paystack_transactions")
-        .update({ status: "failed", metadata: { ...intent.metadata, reason: "amount_mismatch" } })
+        .update({ status: "failed", metadata: { ...meta, reason: "amount_mismatch" } })
         .eq("reference", data.reference);
       throw new Error("Amount mismatch");
     }

@@ -28,8 +28,9 @@ export const Route = createFileRoute("/api/public/webhooks/paystack")({
         if (!intent) return new Response("unknown reference", { status: 200 });
         if (intent.status === "success") return new Response("ok");
         if (Number(tx.amount) !== Number(intent.amount_kobo)) {
+          const meta = (intent.metadata && typeof intent.metadata === "object" ? intent.metadata : {}) as Record<string, unknown>;
           await supabaseAdmin.from("paystack_transactions")
-            .update({ status: "failed", metadata: { ...intent.metadata, reason: "amount_mismatch_webhook" } })
+            .update({ status: "failed", metadata: { ...meta, reason: "amount_mismatch_webhook" } })
             .eq("reference", reference);
           return new Response("amount mismatch", { status: 400 });
         }
