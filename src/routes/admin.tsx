@@ -1,12 +1,20 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 import { AppShell } from "@/components/kx/AppShell";
 import { formatNaira } from "@/lib/mock-data";
 import {
-  Users, Store, ShoppingBag, DollarSign, TrendingUp, AlertCircle,
+  Users, Store, ShoppingBag, DollarSign, AlertCircle,
 } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/admin")({
-  head: () => ({ meta: [{ title: "Admin — KuExpress" }] }),
+  ssr: false,
+  head: () => ({ meta: [{ title: "Admin — KuExpress", name: "robots", content: "noindex,nofollow" }] }),
+  beforeLoad: async () => {
+    const { data: userRes } = await supabase.auth.getUser();
+    if (!userRes.user) throw redirect({ to: "/auth" });
+    const { data: ok } = await supabase.rpc("has_role", { _user_id: userRes.user.id, _role: "admin" });
+    if (!ok) throw redirect({ to: "/" });
+  },
   component: AdminPage,
 });
 
