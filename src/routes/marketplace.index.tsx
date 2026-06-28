@@ -89,8 +89,10 @@ function Marketplace() {
               const Icon = iconForProduct(p.name);
               return (
                 <div key={p.id} className="bg-card rounded-2xl p-3 shadow-card">
-                  <div className="aspect-square rounded-xl bg-gradient-to-br from-primary-soft to-secondary text-primary grid place-items-center mb-3 relative">
-                    <Icon size={48} />
+                  <div className="aspect-square rounded-xl bg-gradient-to-br from-primary-soft to-secondary text-primary grid place-items-center mb-3 relative overflow-hidden">
+                    {(p as any).image_url
+                      ? <img src={(p as any).image_url} alt={p.name} className="h-full w-full object-cover" loading="lazy" />
+                      : <Icon size={48} />}
                     {off > 0 && (
                       <span className="absolute top-2 left-2 text-[10px] font-bold bg-accent text-accent-foreground px-2 py-0.5 rounded-full">-{off}%</span>
                     )}
