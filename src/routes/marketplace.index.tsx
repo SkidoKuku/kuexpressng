@@ -98,6 +98,11 @@ function Marketplace() {
 
         {isLoading ? (
           <div className="mt-10 text-center text-sm text-muted-foreground">Loading products…</div>
+        ) : products.length === 0 ? (
+          <div className="mt-10 text-center">
+            <div className="text-base font-semibold">No products found</div>
+            <p className="text-sm text-muted-foreground mt-1">{q ? `Try a different search term.` : "Check back soon."}</p>
+          </div>
         ) : (
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mt-6">
             {products.map((p) => {
