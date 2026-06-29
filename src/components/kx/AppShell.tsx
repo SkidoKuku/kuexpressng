@@ -67,6 +67,17 @@ export function AppShell({ children, hideTopBar = false }: { children: ReactNode
               )}
             </div>
           </div>
+          <form onSubmit={onSearch} className="md:hidden px-4 pb-2 -mt-1">
+            <div className="flex items-center gap-2 rounded-full bg-muted px-4 py-2">
+              <Search size={14} className="text-muted-foreground" />
+              <input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search products, vendors..."
+                className="bg-transparent outline-none text-sm flex-1"
+              />
+            </div>
+          </form>
         </header>
       )}
 
