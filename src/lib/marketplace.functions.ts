@@ -24,6 +24,7 @@ export const listCategories = createServerFn({ method: "GET" }).handler(async ()
 const listProductsSchema = z
   .object({
     category: z.string().optional(),
+    q: z.string().trim().max(80).optional(),
     limit: z.number().int().min(1).max(60).default(24),
   })
   .default({ limit: 24 });
@@ -39,9 +40,26 @@ export const listProducts = createServerFn({ method: "GET" })
       .order("sold", { ascending: false })
       .limit(data.limit);
     if (data.category) q = q.eq("category_slug", data.category);
+    if (data.q) q = q.ilike("name", `%${data.q}%`);
     const { data: rows, error } = await q;
     if (error) throw new Error(error.message);
     return rows ?? [];
+  });
+
+export const globalSearch = createServerFn({ method: "GET" })
+  .inputValidator((d: unknown) => z.object({ q: z.string().trim().min(1).max(80) }).parse(d))
+  .handler(async ({ data }) => {
+    const sb = publicClient();
+    const [productsRes, vendorsRes, categoriesRes] = await Promise.all([
+      sb.from("products").select("id,name,slug,price_kobo,image_url,emoji,category_slug").eq("is_active", true).ilike("name", `%${data.q}%`).limit(8),
+      sb.from("vendors").select("id,name,slug,emoji,rating").eq("is_active", true).ilike("name", `%${data.q}%`).limit(5),
+      sb.from("categories").select("slug,name,emoji").ilike("name", `%${data.q}%`).limit(5),
+    ]);
+    return {
+      products: productsRes.data ?? [],
+      vendors: vendorsRes.data ?? [],
+      categories: categoriesRes.data ?? [],
+    };
   });
 
 export const listVendors = createServerFn({ method: "GET" }).handler(async () => {

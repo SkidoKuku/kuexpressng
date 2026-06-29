@@ -1,7 +1,9 @@
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
+import { zodValidator, fallback } from "@tanstack/zod-adapter";
+import { z } from "zod";
 import { AppShell } from "@/components/kx/AppShell";
 import { formatNaira } from "@/lib/mock-data";
-import { Star, SlidersHorizontal, Loader2, Plus, ShoppingBasket } from "lucide-react";
+import { Star, SlidersHorizontal, Loader2, Plus, ShoppingBasket, X } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { listCategories, listProducts } from "@/lib/marketplace.functions";
@@ -10,7 +12,12 @@ import { useAuth } from "@/hooks/use-auth";
 import { categoryIcons, iconForProduct } from "@/lib/icon-maps";
 import { toast } from "sonner";
 
+const marketplaceSearchSchema = z.object({
+  q: fallback(z.string(), "").default(""),
+});
+
 export const Route = createFileRoute("/marketplace/")({
+  validateSearch: zodValidator(marketplaceSearchSchema),
   head: () => ({
     meta: [
       { title: "Marketplace — KuExpress" },
@@ -27,9 +34,13 @@ function Marketplace() {
   const { user } = useAuth();
   const qc = useQueryClient();
   const router = useRouter();
+  const { q } = Route.useSearch();
 
   const { data: categories = [] } = useQuery({ queryKey: ["categories"], queryFn: () => fetchCategories() });
-  const { data: products = [], isLoading } = useQuery({ queryKey: ["products"], queryFn: () => fetchProducts({ data: { limit: 24 } }) });
+  const { data: products = [], isLoading } = useQuery({
+    queryKey: ["products", { q }],
+    queryFn: () => fetchProducts({ data: { limit: 24, q: q || undefined } }),
+  });
 
   const addMut = useMutation({
     mutationFn: (product_id: string) => add({ data: { product_id, qty: 1 } }),
@@ -51,11 +62,19 @@ function Marketplace() {
         <div className="flex items-center justify-between mb-4">
           <div>
             <h1 className="text-2xl md:text-3xl font-bold">Marketplace</h1>
-            <p className="text-sm text-muted-foreground">Discover thousands of products from trusted vendors</p>
+            <p className="text-sm text-muted-foreground">
+              {q ? <>Showing results for <span className="font-semibold text-foreground">"{q}"</span></> : "Discover thousands of products from trusted vendors"}
+            </p>
           </div>
-          <button className="inline-flex items-center gap-2 rounded-full border border-border px-4 py-2 text-sm font-medium">
-            <SlidersHorizontal size={14} /> Filters
-          </button>
+          {q ? (
+            <Link to="/marketplace" search={{ q: "" }} className="inline-flex items-center gap-1 rounded-full border border-border px-4 py-2 text-sm font-medium">
+              <X size={14} /> Clear search
+            </Link>
+          ) : (
+            <button className="inline-flex items-center gap-2 rounded-full border border-border px-4 py-2 text-sm font-medium">
+              <SlidersHorizontal size={14} /> Filters
+            </button>
+          )}
         </div>
 
         <div className="flex gap-3 overflow-x-auto pb-3 -mx-4 px-4 md:mx-0 md:px-0 md:flex-wrap">
@@ -79,6 +98,11 @@ function Marketplace() {
 
         {isLoading ? (
           <div className="mt-10 text-center text-sm text-muted-foreground">Loading products…</div>
+        ) : products.length === 0 ? (
+          <div className="mt-10 text-center">
+            <div className="text-base font-semibold">No products found</div>
+            <p className="text-sm text-muted-foreground mt-1">{q ? `Try a different search term.` : "Check back soon."}</p>
+          </div>
         ) : (
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mt-6">
             {products.map((p) => {

@@ -1,9 +1,9 @@
-import { Link, useRouterState } from "@tanstack/react-router";
+import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { Home, ShoppingBag, Wallet, Receipt, User, Bell, Search, ShoppingCart } from "lucide-react";
 import { Logo } from "./Logo";
 import { useAuth } from "@/hooks/use-auth";
 import { useCartCount } from "@/hooks/use-cart-count";
-import type { ReactNode } from "react";
+import { useState, type ReactNode, type FormEvent } from "react";
 
 const tabs = [
   { to: "/", label: "Home", icon: Home, exact: true },
@@ -18,8 +18,17 @@ export function AppShell({ children, hideTopBar = false }: { children: ReactNode
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const { user } = useAuth();
   const cartCount = useCartCount();
+  const navigate = useNavigate();
+  const [search, setSearch] = useState("");
   const initials = (user?.user_metadata?.full_name || user?.email || "KX")
     .split(/\s+|@/).filter(Boolean).slice(0, 2).map((s: string) => s[0]?.toUpperCase()).join("");
+
+  function onSearch(e: FormEvent) {
+    e.preventDefault();
+    const q = search.trim();
+    if (!q) return;
+    navigate({ to: "/marketplace", search: { q } });
+  }
 
   return (
     <div className="min-h-screen flex flex-col bg-background">
@@ -27,13 +36,15 @@ export function AppShell({ children, hideTopBar = false }: { children: ReactNode
         <header className="sticky top-0 z-40 glass border-b border-border/60">
           <div className="mx-auto max-w-6xl px-4 h-14 flex items-center justify-between gap-3">
             <Link to="/" className="shrink-0"><Logo size="sm" /></Link>
-            <div className="hidden md:flex flex-1 max-w-md items-center gap-2 rounded-full bg-muted px-4 py-2">
+            <form onSubmit={onSearch} className="hidden md:flex flex-1 max-w-md items-center gap-2 rounded-full bg-muted px-4 py-2">
               <Search size={16} className="text-muted-foreground" />
               <input
-                placeholder="Search products, services, bills..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search products, vendors, categories..."
                 className="bg-transparent outline-none text-sm flex-1"
               />
-            </div>
+            </form>
             <div className="flex items-center gap-1">
               <Link to="/cart" className="h-9 w-9 grid place-items-center rounded-full hover:bg-muted relative" aria-label="Cart">
                 <ShoppingCart size={18} />
@@ -56,6 +67,17 @@ export function AppShell({ children, hideTopBar = false }: { children: ReactNode
               )}
             </div>
           </div>
+          <form onSubmit={onSearch} className="md:hidden px-4 pb-2 -mt-1">
+            <div className="flex items-center gap-2 rounded-full bg-muted px-4 py-2">
+              <Search size={14} className="text-muted-foreground" />
+              <input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search products, vendors..."
+                className="bg-transparent outline-none text-sm flex-1"
+              />
+            </div>
+          </form>
         </header>
       )}
 
