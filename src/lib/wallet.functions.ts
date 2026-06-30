@@ -80,7 +80,7 @@ export const transferToWallet = createServerFn({ method: "POST" })
       _sender_id: context.userId,
       _recipient_code: data.recipient_code,
       _amount_kobo: data.amount_naira * 100,
-      _note: data.note ?? null,
+      _note: data.note ?? undefined,
     });
     if (error) throw new Error(error.message);
     return result as { ok: boolean; recipient_name: string | null };
