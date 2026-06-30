@@ -1,11 +1,11 @@
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { AppShell } from "@/components/kx/AppShell";
 import { formatNaira } from "@/lib/mock-data";
-import { Plus, ArrowDownLeft, ArrowUpRight, Send, Eye, EyeOff, Loader2, Smartphone, Wifi, Zap, Tv, CreditCard } from "lucide-react";
+import { Plus, ArrowDownLeft, ArrowUpRight, Send, Eye, EyeOff, Loader2, Smartphone, Wifi, Zap, Tv, CreditCard, X, Search, Copy, Check } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { getWalletSummary } from "@/lib/wallet.functions";
+import { getWalletSummary, transferToWallet, lookupWallet } from "@/lib/wallet.functions";
 import { initPaystackFunding } from "@/lib/paystack.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
@@ -16,9 +16,12 @@ export const Route = createFileRoute("/_authenticated/wallet")({
   component: WalletPage,
 });
 
+
 function WalletPage() {
   const [hidden, setHidden] = useState(false);
   const [amount, setAmount] = useState(5000);
+  const [showSend, setShowSend] = useState(false);
+  const [copied, setCopied] = useState(false);
   const router = useRouter();
   const { user } = useAuth();
   const qc = useQueryClient();
@@ -77,12 +80,27 @@ function WalletPage() {
           <div className="mt-2 text-4xl font-extrabold tracking-tight">
             {isLoading ? "—" : hidden ? "₦ • • • • • •" : formatNaira(balance)}
           </div>
-          <div className="mt-1 text-xs opacity-80">Wallet ID: {data?.wallet_code || "—"}</div>
+          <button
+            onClick={() => {
+              if (!data?.wallet_code) return;
+              navigator.clipboard.writeText(data.wallet_code);
+              setCopied(true); setTimeout(() => setCopied(false), 1500);
+              toast.success("Wallet ID copied");
+            }}
+            className="mt-1 inline-flex items-center gap-1.5 text-xs opacity-90 hover:opacity-100"
+          >
+            Wallet ID: <span className="font-mono">{data?.wallet_code || "—"}</span>
+            {copied ? <Check size={12} /> : <Copy size={12} />}
+          </button>
 
           <div className="mt-6 grid grid-cols-3 gap-2">
             <ActionBtn icon={Plus} label="Add" onClick={() => document.getElementById("fund-card")?.scrollIntoView({ behavior: "smooth" })} />
-            <ActionBtn icon={Send} label="Send" onClick={() => toast.info("Transfers coming soon")} />
-            <ActionBtn icon={ArrowDownLeft} label="Request" onClick={() => toast.info("Request coming soon")} />
+            <ActionBtn icon={Send} label="Send" onClick={() => setShowSend(true)} />
+            <ActionBtn icon={ArrowDownLeft} label="Receive" onClick={() => {
+              if (!data?.wallet_code) return;
+              navigator.clipboard.writeText(data.wallet_code);
+              toast.success("Share your Wallet ID to receive funds");
+            }} />
           </div>
         </div>
 
@@ -161,7 +179,112 @@ function WalletPage() {
           </div>
         </div>
       </div>
+      {showSend && <SendDialog balance={balance} onClose={() => setShowSend(false)} />}
     </AppShell>
+  );
+}
+
+function SendDialog({ balance, onClose }: { balance: number; onClose: () => void }) {
+  const qc = useQueryClient();
+  const [code, setCode] = useState("");
+  const [amt, setAmt] = useState(1000);
+  const [note, setNote] = useState("");
+  const [recipient, setRecipient] = useState<{ name: string; wallet_code: string } | null>(null);
+  const lookup = useServerFn(lookupWallet);
+  const transfer = useServerFn(transferToWallet);
+
+  const lookupMut = useMutation({
+    mutationFn: (c: string) => lookup({ data: { recipient_code: c } }),
+    onSuccess: (r) => {
+      if (!r.found) {
+        setRecipient(null);
+        toast.error(r.self ? "You can't transfer to your own wallet" : "Wallet ID not found");
+      } else {
+        setRecipient({ name: r.name, wallet_code: r.wallet_code });
+      }
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const sendMut = useMutation({
+    mutationFn: () => transfer({ data: { recipient_code: code.trim(), amount_naira: Math.floor(amt), note: note.trim() || null } }),
+    onSuccess: (r) => {
+      toast.success(`Sent ${formatNaira(amt)} to ${r.recipient_name || "recipient"}`);
+      qc.invalidateQueries({ queryKey: ["wallet-summary"] });
+      onClose();
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  function submit() {
+    if (!recipient) return toast.error("Verify the recipient's Wallet ID first");
+    if (amt < 100) return toast.error("Minimum transfer is ₦100");
+    if (amt > balance) return toast.error("Insufficient wallet balance");
+    sendMut.mutate();
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm grid place-items-end md:place-items-center p-0 md:p-4" onClick={onClose}>
+      <div className="bg-card w-full md:max-w-md rounded-t-3xl md:rounded-3xl shadow-elevated" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center justify-between p-5 border-b border-border">
+          <h2 className="font-bold">Send to wallet</h2>
+          <button onClick={onClose} className="h-8 w-8 grid place-items-center rounded-full hover:bg-muted"><X size={16} /></button>
+        </div>
+        <div className="p-5 space-y-4">
+          <div>
+            <label className="text-xs font-semibold text-muted-foreground">Recipient Wallet ID</label>
+            <div className="mt-1 flex gap-2">
+              <input
+                value={code}
+                onChange={(e) => { setCode(e.target.value.toUpperCase()); setRecipient(null); }}
+                placeholder="e.g. KX-AB12CD"
+                className="flex-1 rounded-xl border border-input bg-background px-4 py-2.5 text-sm font-mono uppercase"
+              />
+              <button
+                type="button"
+                disabled={code.trim().length < 4 || lookupMut.isPending}
+                onClick={() => lookupMut.mutate(code.trim())}
+                className="rounded-xl bg-primary-soft text-primary px-4 text-xs font-semibold inline-flex items-center gap-1 disabled:opacity-50"
+              >
+                {lookupMut.isPending ? <Loader2 size={12} className="animate-spin" /> : <Search size={12} />} Verify
+              </button>
+            </div>
+            {recipient && (
+              <div className="mt-2 rounded-xl bg-success/10 text-success text-xs px-3 py-2 inline-flex items-center gap-2">
+                <Check size={12} /> Sending to <strong>{recipient.name}</strong> ({recipient.wallet_code})
+              </div>
+            )}
+          </div>
+
+          <div>
+            <label className="text-xs font-semibold text-muted-foreground">Amount (₦)</label>
+            <input
+              type="number" value={amt || ""} onChange={(e) => setAmt(Number(e.target.value))}
+              className="mt-1 w-full rounded-xl border border-input bg-background px-4 py-2.5 text-sm"
+            />
+            <div className="mt-1 text-[11px] text-muted-foreground">Available: {formatNaira(balance)}</div>
+          </div>
+
+          <div>
+            <label className="text-xs font-semibold text-muted-foreground">Note (optional)</label>
+            <input
+              value={note} onChange={(e) => setNote(e.target.value)} maxLength={140}
+              placeholder="What's it for?"
+              className="mt-1 w-full rounded-xl border border-input bg-background px-4 py-2.5 text-sm"
+            />
+          </div>
+
+          <button
+            onClick={submit}
+            disabled={sendMut.isPending || !recipient}
+            className="w-full rounded-full bg-primary text-primary-foreground font-semibold py-3 text-sm inline-flex items-center justify-center gap-2 disabled:opacity-50"
+          >
+            {sendMut.isPending ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />}
+            Send {formatNaira(amt || 0)}
+          </button>
+        </div>
+      </div>
+    </div>
   );
 }
 

@@ -624,6 +624,15 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      wallet_transfer: {
+        Args: {
+          _amount_kobo: number
+          _note?: string
+          _recipient_code: string
+          _sender_id: string
+        }
+        Returns: Json
+      }
     }
     Enums: {
       app_role: "admin" | "seller" | "user"

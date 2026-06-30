@@ -1,0 +1,1 @@
+REVOKE EXECUTE ON FUNCTION public.wallet_transfer(uuid, text, bigint, text) FROM PUBLIC, anon, authenticated;
