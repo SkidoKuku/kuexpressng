@@ -1,11 +1,11 @@
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { AppShell } from "@/components/kx/AppShell";
 import { formatNaira } from "@/lib/mock-data";
-import { Plus, ArrowDownLeft, ArrowUpRight, Send, Eye, EyeOff, Loader2, Smartphone, Wifi, Zap, Tv, CreditCard } from "lucide-react";
+import { Plus, ArrowDownLeft, ArrowUpRight, Send, Eye, EyeOff, Loader2, Smartphone, Wifi, Zap, Tv, CreditCard, X, Search, Copy, Check } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { getWalletSummary } from "@/lib/wallet.functions";
+import { getWalletSummary, transferToWallet, lookupWallet } from "@/lib/wallet.functions";
 import { initPaystackFunding } from "@/lib/paystack.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
@@ -16,9 +16,12 @@ export const Route = createFileRoute("/_authenticated/wallet")({
   component: WalletPage,
 });
 
+
 function WalletPage() {
   const [hidden, setHidden] = useState(false);
   const [amount, setAmount] = useState(5000);
+  const [showSend, setShowSend] = useState(false);
+  const [copied, setCopied] = useState(false);
   const router = useRouter();
   const { user } = useAuth();
   const qc = useQueryClient();
@@ -77,12 +80,27 @@ function WalletPage() {
           <div className="mt-2 text-4xl font-extrabold tracking-tight">
             {isLoading ? "—" : hidden ? "₦ • • • • • •" : formatNaira(balance)}
           </div>
-          <div className="mt-1 text-xs opacity-80">Wallet ID: {data?.wallet_code || "—"}</div>
+          <button
+            onClick={() => {
+              if (!data?.wallet_code) return;
+              navigator.clipboard.writeText(data.wallet_code);
+              setCopied(true); setTimeout(() => setCopied(false), 1500);
+              toast.success("Wallet ID copied");
+            }}
+            className="mt-1 inline-flex items-center gap-1.5 text-xs opacity-90 hover:opacity-100"
+          >
+            Wallet ID: <span className="font-mono">{data?.wallet_code || "—"}</span>
+            {copied ? <Check size={12} /> : <Copy size={12} />}
+          </button>
 
           <div className="mt-6 grid grid-cols-3 gap-2">
             <ActionBtn icon={Plus} label="Add" onClick={() => document.getElementById("fund-card")?.scrollIntoView({ behavior: "smooth" })} />
-            <ActionBtn icon={Send} label="Send" onClick={() => toast.info("Transfers coming soon")} />
-            <ActionBtn icon={ArrowDownLeft} label="Request" onClick={() => toast.info("Request coming soon")} />
+            <ActionBtn icon={Send} label="Send" onClick={() => setShowSend(true)} />
+            <ActionBtn icon={ArrowDownLeft} label="Receive" onClick={() => {
+              if (!data?.wallet_code) return;
+              navigator.clipboard.writeText(data.wallet_code);
+              toast.success("Share your Wallet ID to receive funds");
+            }} />
           </div>
         </div>
 
