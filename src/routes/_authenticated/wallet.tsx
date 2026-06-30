@@ -179,7 +179,112 @@ function WalletPage() {
           </div>
         </div>
       </div>
+      {showSend && <SendDialog balance={balance} onClose={() => setShowSend(false)} />}
     </AppShell>
+  );
+}
+
+function SendDialog({ balance, onClose }: { balance: number; onClose: () => void }) {
+  const qc = useQueryClient();
+  const [code, setCode] = useState("");
+  const [amt, setAmt] = useState(1000);
+  const [note, setNote] = useState("");
+  const [recipient, setRecipient] = useState<{ name: string; wallet_code: string } | null>(null);
+  const lookup = useServerFn(lookupWallet);
+  const transfer = useServerFn(transferToWallet);
+
+  const lookupMut = useMutation({
+    mutationFn: (c: string) => lookup({ data: { recipient_code: c } }),
+    onSuccess: (r) => {
+      if (!r.found) {
+        setRecipient(null);
+        toast.error(r.self ? "You can't transfer to your own wallet" : "Wallet ID not found");
+      } else {
+        setRecipient({ name: r.name, wallet_code: r.wallet_code });
+      }
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const sendMut = useMutation({
+    mutationFn: () => transfer({ data: { recipient_code: code.trim(), amount_naira: Math.floor(amt), note: note.trim() || null } }),
+    onSuccess: (r) => {
+      toast.success(`Sent ${formatNaira(amt)} to ${r.recipient_name || "recipient"}`);
+      qc.invalidateQueries({ queryKey: ["wallet-summary"] });
+      onClose();
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  function submit() {
+    if (!recipient) return toast.error("Verify the recipient's Wallet ID first");
+    if (amt < 100) return toast.error("Minimum transfer is ₦100");
+    if (amt > balance) return toast.error("Insufficient wallet balance");
+    sendMut.mutate();
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm grid place-items-end md:place-items-center p-0 md:p-4" onClick={onClose}>
+      <div className="bg-card w-full md:max-w-md rounded-t-3xl md:rounded-3xl shadow-elevated" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center justify-between p-5 border-b border-border">
+          <h2 className="font-bold">Send to wallet</h2>
+          <button onClick={onClose} className="h-8 w-8 grid place-items-center rounded-full hover:bg-muted"><X size={16} /></button>
+        </div>
+        <div className="p-5 space-y-4">
+          <div>
+            <label className="text-xs font-semibold text-muted-foreground">Recipient Wallet ID</label>
+            <div className="mt-1 flex gap-2">
+              <input
+                value={code}
+                onChange={(e) => { setCode(e.target.value.toUpperCase()); setRecipient(null); }}
+                placeholder="e.g. KX-AB12CD"
+                className="flex-1 rounded-xl border border-input bg-background px-4 py-2.5 text-sm font-mono uppercase"
+              />
+              <button
+                type="button"
+                disabled={code.trim().length < 4 || lookupMut.isPending}
+                onClick={() => lookupMut.mutate(code.trim())}
+                className="rounded-xl bg-primary-soft text-primary px-4 text-xs font-semibold inline-flex items-center gap-1 disabled:opacity-50"
+              >
+                {lookupMut.isPending ? <Loader2 size={12} className="animate-spin" /> : <Search size={12} />} Verify
+              </button>
+            </div>
+            {recipient && (
+              <div className="mt-2 rounded-xl bg-success/10 text-success text-xs px-3 py-2 inline-flex items-center gap-2">
+                <Check size={12} /> Sending to <strong>{recipient.name}</strong> ({recipient.wallet_code})
+              </div>
+            )}
+          </div>
+
+          <div>
+            <label className="text-xs font-semibold text-muted-foreground">Amount (₦)</label>
+            <input
+              type="number" value={amt || ""} onChange={(e) => setAmt(Number(e.target.value))}
+              className="mt-1 w-full rounded-xl border border-input bg-background px-4 py-2.5 text-sm"
+            />
+            <div className="mt-1 text-[11px] text-muted-foreground">Available: {formatNaira(balance)}</div>
+          </div>
+
+          <div>
+            <label className="text-xs font-semibold text-muted-foreground">Note (optional)</label>
+            <input
+              value={note} onChange={(e) => setNote(e.target.value)} maxLength={140}
+              placeholder="What's it for?"
+              className="mt-1 w-full rounded-xl border border-input bg-background px-4 py-2.5 text-sm"
+            />
+          </div>
+
+          <button
+            onClick={submit}
+            disabled={sendMut.isPending || !recipient}
+            className="w-full rounded-full bg-primary text-primary-foreground font-semibold py-3 text-sm inline-flex items-center justify-center gap-2 disabled:opacity-50"
+          >
+            {sendMut.isPending ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />}
+            Send {formatNaira(amt || 0)}
+          </button>
+        </div>
+      </div>
+    </div>
   );
 }
 
