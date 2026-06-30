@@ -64,3 +64,41 @@ export const payBill = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     return tx;
   });
+
+const transferSchema = z.object({
+  recipient_code: z.string().min(4).max(40),
+  amount_naira: z.number().int().positive().max(1_000_000),
+  note: z.string().max(140).optional().nullable(),
+});
+
+export const transferToWallet = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => transferSchema.parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: result, error } = await supabaseAdmin.rpc("wallet_transfer", {
+      _sender_id: context.userId,
+      _recipient_code: data.recipient_code,
+      _amount_kobo: data.amount_naira * 100,
+      _note: data.note ?? null,
+    });
+    if (error) throw new Error(error.message);
+    return result as { ok: boolean; recipient_name: string | null };
+  });
+
+const lookupSchema = z.object({ recipient_code: z.string().min(4).max(40) });
+export const lookupWallet = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => lookupSchema.parse(d))
+  .handler(async ({ data, context }) => {
+    const code = data.recipient_code.trim().toUpperCase();
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: wallet } = await supabaseAdmin
+      .from("wallets").select("user_id, wallet_code").ilike("wallet_code", code).maybeSingle();
+    if (!wallet) return { found: false as const };
+    if (wallet.user_id === context.userId) return { found: false as const, self: true };
+    const { data: profile } = await supabaseAdmin
+      .from("profiles").select("full_name").eq("id", wallet.user_id).maybeSingle();
+    return { found: true as const, name: profile?.full_name ?? "KuExpress user", wallet_code: wallet.wallet_code };
+  });
+

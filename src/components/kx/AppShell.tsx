@@ -34,8 +34,8 @@ export function AppShell({ children, hideTopBar = false }: { children: ReactNode
     <div className="min-h-screen flex flex-col bg-background">
       {!hideTopBar && (
         <header className="sticky top-0 z-40 glass border-b border-border/60">
-          <div className="mx-auto max-w-6xl px-4 h-14 flex items-center justify-between gap-3">
-            <Link to="/" className="shrink-0"><Logo size="sm" /></Link>
+          <div className="mx-auto max-w-6xl px-4 h-16 flex items-center justify-between gap-3">
+            <Link to="/" className="shrink-0"><Logo size="md" /></Link>
             <form onSubmit={onSearch} className="hidden md:flex flex-1 max-w-md items-center gap-2 rounded-full bg-muted px-4 py-2">
               <Search size={16} className="text-muted-foreground" />
               <input
