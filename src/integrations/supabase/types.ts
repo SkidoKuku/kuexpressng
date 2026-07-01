@@ -430,6 +430,8 @@ export type Database = {
           emoji: string
           id: string
           is_active: boolean
+          is_official: boolean
+          is_verified: boolean
           name: string
           owner_id: string | null
           rating: number
@@ -441,6 +443,8 @@ export type Database = {
           emoji?: string
           id?: string
           is_active?: boolean
+          is_official?: boolean
+          is_verified?: boolean
           name: string
           owner_id?: string | null
           rating?: number
@@ -452,6 +456,8 @@ export type Database = {
           emoji?: string
           id?: string
           is_active?: boolean
+          is_official?: boolean
+          is_verified?: boolean
           name?: string
           owner_id?: string | null
           rating?: number
