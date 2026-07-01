@@ -73,6 +73,17 @@ function Home() {
             </button>
           </div>
 
+          {/* Feature banner */}
+          <div className="mt-6 rounded-3xl overflow-hidden shadow-elevated bg-white">
+            <img
+              src={bannerAsset.url}
+              alt="KuExpress — Everything. Delivered. Simplified. One app for shop, fast delivery, airtime & data, bill payments, and TV & more."
+              className="w-full h-auto block"
+              loading="eager"
+              decoding="async"
+            />
+          </div>
+
           {/* Promo banners */}
           <div className="mt-6 grid grid-cols-1 md:grid-cols-3 gap-3">
             {promos.map((p) => (
