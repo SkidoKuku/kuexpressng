@@ -29,19 +29,37 @@ function CallbackPage() {
 
   useEffect(() => {
     if (!ref) { setState("failed"); setMsg("No reference returned by Paystack."); return; }
-    verify({ data: { reference: ref } })
-      .then((r: any) => {
+    let cancelled = false;
+    (async () => {
+      // Wait up to 5s for the Supabase session to hydrate after the redirect,
+      // otherwise the authenticated verify call would 401.
+      const { supabase } = await import("@/integrations/supabase/client");
+      for (let i = 0; i < 20; i++) {
+        const { data } = await supabase.auth.getSession();
+        if (data.session?.access_token) break;
+        await new Promise((r) => setTimeout(r, 250));
+      }
+      if (cancelled) return;
+      try {
+        const r: any = await verify({ data: { reference: ref } });
+        if (cancelled) return;
         if (r.status === "success") {
           setState("success");
           setMsg(r.already ? "Payment already confirmed." : "Wallet funded successfully.");
-          qc.invalidateQueries({ queryKey: ["wallet-summary"] });
+          // Force a fresh fetch of the wallet so the balance updates immediately.
+          await qc.invalidateQueries({ queryKey: ["wallet-summary"] });
+          await qc.refetchQueries({ queryKey: ["wallet-summary"], type: "all" });
         } else {
           setState("failed");
           setMsg(`Payment ${r.status}.`);
         }
-      })
-      .catch((e: Error) => { setState("failed"); setMsg(e.message); });
+      } catch (e: any) {
+        if (!cancelled) { setState("failed"); setMsg(e.message); }
+      }
+    })();
+    return () => { cancelled = true; };
   }, [ref]);
+
 
   return (
     <AppShell>

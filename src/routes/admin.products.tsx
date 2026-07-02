@@ -11,9 +11,10 @@ import {
   adminGetOfficialVendor,
 } from "@/lib/admin.functions";
 import { formatNaira } from "@/lib/mock-data";
-import { useState } from "react";
-import { BadgeCheck, Plus, Pencil, Trash2, ShieldCheck, ArrowLeft } from "lucide-react";
+import { useRef, useState } from "react";
+import { BadgeCheck, Plus, Pencil, Trash2, ShieldCheck, ArrowLeft, Upload, Loader2, X } from "lucide-react";
 import { toast } from "sonner";
+
 
 export const Route = createFileRoute("/admin/products")({
   ssr: false,
@@ -232,10 +233,8 @@ function ProductDialog({
               <input type="number" className="border rounded-lg px-3 py-2" value={form.stock} onChange={(e) => setForm({ ...form, stock: Number(e.target.value) })} />
             </label>
           </div>
-          <label className="grid gap-1">
-            <span className="text-xs font-semibold text-muted-foreground">Image URL (optional)</span>
-            <input className="border rounded-lg px-3 py-2" value={form.image_url} onChange={(e) => setForm({ ...form, image_url: e.target.value })} placeholder="https://…" />
-          </label>
+          <ImageUploader value={form.image_url} onChange={(url) => setForm({ ...form, image_url: url })} />
+
           <label className="inline-flex items-center gap-2">
             <input type="checkbox" checked={form.is_active} onChange={(e) => setForm({ ...form, is_active: e.target.checked })} />
             <span>Active (visible in marketplace)</span>
@@ -265,3 +264,88 @@ function ProductDialog({
     </div>
   );
 }
+
+function ImageUploader({ value, onChange }: { value: string; onChange: (url: string) => void }) {
+  const [uploading, setUploading] = useState(false);
+  const inputRef = useRef<HTMLInputElement | null>(null);
+
+  async function handleFile(file: File) {
+    if (!/^image\/(png|jpeg|jpg|webp)$/i.test(file.type)) {
+      toast.error("Only PNG, JPG or WebP images are allowed");
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error("Image must be under 5MB");
+      return;
+    }
+    setUploading(true);
+    try {
+      const ext = file.name.split(".").pop()?.toLowerCase() || "png";
+      const path = `official/${crypto.randomUUID()}.${ext}`;
+      const { error } = await supabase.storage.from("product-images").upload(path, file, {
+        cacheControl: "31536000",
+        upsert: false,
+        contentType: file.type,
+      });
+      if (error) throw error;
+      const { data } = supabase.storage.from("product-images").getPublicUrl(path);
+      onChange(data.publicUrl);
+      toast.success("Image uploaded");
+    } catch (e: any) {
+      toast.error(e.message || "Upload failed");
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  return (
+    <div className="grid gap-1">
+      <span className="text-xs font-semibold text-muted-foreground">Product image (PNG / JPG, max 5MB)</span>
+      <input
+        ref={inputRef}
+        type="file"
+        accept="image/png,image/jpeg,image/webp"
+        className="hidden"
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          if (f) handleFile(f);
+          e.target.value = "";
+        }}
+      />
+      {value ? (
+        <div className="flex items-start gap-3 rounded-lg border p-2">
+          <img src={value} alt="Product preview" className="h-20 w-20 rounded-md object-cover bg-muted" />
+          <div className="flex-1 min-w-0">
+            <div className="text-xs text-muted-foreground truncate">{value}</div>
+            <div className="mt-2 flex gap-2">
+              <button type="button" onClick={() => inputRef.current?.click()} disabled={uploading} className="text-xs px-2 py-1 rounded bg-muted hover:bg-primary-soft inline-flex items-center gap-1">
+                {uploading ? <Loader2 size={12} className="animate-spin" /> : <Upload size={12} />} Replace
+              </button>
+              <button type="button" onClick={() => onChange("")} className="text-xs px-2 py-1 rounded text-destructive hover:bg-destructive/10 inline-flex items-center gap-1">
+                <X size={12} /> Remove
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={() => inputRef.current?.click()}
+          disabled={uploading}
+          className="border-2 border-dashed rounded-lg px-4 py-6 text-sm text-muted-foreground hover:border-primary hover:text-primary transition-colors inline-flex items-center justify-center gap-2"
+        >
+          {uploading ? <Loader2 size={14} className="animate-spin" /> : <Upload size={14} />}
+          {uploading ? "Uploading…" : "Click to upload image"}
+        </button>
+      )}
+      <input
+        type="url"
+        className="mt-1 border rounded-lg px-3 py-2 text-xs"
+        placeholder="…or paste an image URL"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+      />
+    </div>
+  );
+}
+

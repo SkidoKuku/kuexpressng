@@ -20,6 +20,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as MarketplaceIndexRouteImport } from './routes/marketplace.index'
 import { Route as MarketplaceCategoryRouteImport } from './routes/marketplace.$category'
 import { Route as AdminProductsRouteImport } from './routes/admin.products'
+import { Route as AdminAuditLogsRouteImport } from './routes/admin.audit-logs'
 import { Route as AuthenticatedWalletRouteImport } from './routes/_authenticated/wallet'
 import { Route as AuthenticatedSellerRouteImport } from './routes/_authenticated/seller'
 import { Route as AuthenticatedOrdersRouteImport } from './routes/_authenticated/orders'
@@ -82,6 +83,11 @@ const AdminProductsRoute = AdminProductsRouteImport.update({
   path: '/products',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminAuditLogsRoute = AdminAuditLogsRouteImport.update({
+  id: '/audit-logs',
+  path: '/audit-logs',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AuthenticatedWalletRoute = AuthenticatedWalletRouteImport.update({
   id: '/wallet',
   path: '/wallet',
@@ -133,6 +139,7 @@ export interface FileRoutesByFullPath {
   '/orders': typeof AuthenticatedOrdersRoute
   '/seller': typeof AuthenticatedSellerRoute
   '/wallet': typeof AuthenticatedWalletRouteWithChildren
+  '/admin/audit-logs': typeof AdminAuditLogsRoute
   '/admin/products': typeof AdminProductsRoute
   '/marketplace/$category': typeof MarketplaceCategoryRoute
   '/marketplace/': typeof MarketplaceIndexRoute
@@ -152,6 +159,7 @@ export interface FileRoutesByTo {
   '/orders': typeof AuthenticatedOrdersRoute
   '/seller': typeof AuthenticatedSellerRoute
   '/wallet': typeof AuthenticatedWalletRouteWithChildren
+  '/admin/audit-logs': typeof AdminAuditLogsRoute
   '/admin/products': typeof AdminProductsRoute
   '/marketplace/$category': typeof MarketplaceCategoryRoute
   '/marketplace': typeof MarketplaceIndexRoute
@@ -173,6 +181,7 @@ export interface FileRoutesById {
   '/_authenticated/orders': typeof AuthenticatedOrdersRoute
   '/_authenticated/seller': typeof AuthenticatedSellerRoute
   '/_authenticated/wallet': typeof AuthenticatedWalletRouteWithChildren
+  '/admin/audit-logs': typeof AdminAuditLogsRoute
   '/admin/products': typeof AdminProductsRoute
   '/marketplace/$category': typeof MarketplaceCategoryRoute
   '/marketplace/': typeof MarketplaceIndexRoute
@@ -194,6 +203,7 @@ export interface FileRouteTypes {
     | '/orders'
     | '/seller'
     | '/wallet'
+    | '/admin/audit-logs'
     | '/admin/products'
     | '/marketplace/$category'
     | '/marketplace/'
@@ -213,6 +223,7 @@ export interface FileRouteTypes {
     | '/orders'
     | '/seller'
     | '/wallet'
+    | '/admin/audit-logs'
     | '/admin/products'
     | '/marketplace/$category'
     | '/marketplace'
@@ -233,6 +244,7 @@ export interface FileRouteTypes {
     | '/_authenticated/orders'
     | '/_authenticated/seller'
     | '/_authenticated/wallet'
+    | '/admin/audit-logs'
     | '/admin/products'
     | '/marketplace/$category'
     | '/marketplace/'
@@ -333,6 +345,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminProductsRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/audit-logs': {
+      id: '/admin/audit-logs'
+      path: '/audit-logs'
+      fullPath: '/admin/audit-logs'
+      preLoaderRoute: typeof AdminAuditLogsRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/_authenticated/wallet': {
       id: '/_authenticated/wallet'
       path: '/wallet'
@@ -417,10 +436,12 @@ const AuthenticatedRouteRouteWithChildren =
   AuthenticatedRouteRoute._addFileChildren(AuthenticatedRouteRouteChildren)
 
 interface AdminRouteChildren {
+  AdminAuditLogsRoute: typeof AdminAuditLogsRoute
   AdminProductsRoute: typeof AdminProductsRoute
 }
 
 const AdminRouteChildren: AdminRouteChildren = {
+  AdminAuditLogsRoute: AdminAuditLogsRoute,
   AdminProductsRoute: AdminProductsRoute,
 }
 

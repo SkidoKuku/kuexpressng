@@ -111,3 +111,40 @@ export const adminListCategories = createServerFn({ method: "GET" })
     if (error) throw new Error(error.message);
     return data ?? [];
   });
+
+const auditFilterSchema = z.object({
+  entity_type: z.string().max(40).optional().nullable(),
+  action: z.string().max(40).optional().nullable(),
+  search: z.string().max(120).optional().nullable(),
+  limit: z.number().int().min(1).max(500).default(200),
+});
+
+export const adminListAuditLogs = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => auditFilterSchema.parse(d ?? {}))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    const admin = await getAdmin();
+    let q = admin.from("audit_logs")
+      .select("id,actor_id,actor_label,action,entity_type,entity_id,summary,details,created_at")
+      .order("created_at", { ascending: false })
+      .limit(data.limit);
+    if (data.entity_type) q = q.eq("entity_type", data.entity_type);
+    if (data.action) q = q.eq("action", data.action);
+    if (data.search) q = q.or(`summary.ilike.%${data.search}%,actor_label.ilike.%${data.search}%,entity_id.ilike.%${data.search}%`);
+    const { data: rows, error } = await q;
+    if (error) throw new Error(error.message);
+    return rows ?? [];
+  });
+
+export const adminAuditFacets = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertAdmin(context);
+    const admin = await getAdmin();
+    const { data } = await admin.from("audit_logs").select("entity_type,action").limit(2000);
+    const types = Array.from(new Set((data ?? []).map((r) => r.entity_type))).sort();
+    const actions = Array.from(new Set((data ?? []).map((r) => r.action))).sort();
+    return { types, actions };
+  });
+
