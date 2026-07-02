@@ -1,10 +1,11 @@
-import { createFileRoute, redirect } from "@tanstack/react-router";
+import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { AppShell } from "@/components/kx/AppShell";
 import { formatNaira } from "@/lib/mock-data";
 import {
-  Users, Store, ShoppingBag, DollarSign, TrendingUp, AlertCircle,
+  Users, Store, ShoppingBag, DollarSign, TrendingUp, AlertCircle, Package, ScrollText,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+
 
 export const Route = createFileRoute("/admin")({
   ssr: false,
@@ -78,8 +79,21 @@ function AdminPage() {
           </div>
         </div>
 
+        <div className="mt-6 grid grid-cols-2 md:grid-cols-3 gap-3">
+          <Link to="/admin/products" className="bg-card rounded-2xl p-4 shadow-card hover:shadow-elevated transition-shadow">
+            <div className="h-10 w-10 rounded-xl bg-primary-soft text-primary grid place-items-center"><Package size={18} /></div>
+            <div className="mt-3 font-semibold">Official Products</div>
+            <div className="text-xs text-muted-foreground">Create, edit and delete KuExpress-owned products.</div>
+          </Link>
+          <Link to="/admin/audit-logs" className="bg-card rounded-2xl p-4 shadow-card hover:shadow-elevated transition-shadow">
+            <div className="h-10 w-10 rounded-xl bg-primary-soft text-primary grid place-items-center"><ScrollText size={18} /></div>
+            <div className="mt-3 font-semibold">Audit Logs</div>
+            <div className="text-xs text-muted-foreground">Monitor product changes, wallet activity and orders.</div>
+          </Link>
+        </div>
+
         <div className="mt-6">
-          <h2 className="font-semibold mb-3">Management modules</h2>
+          <h2 className="font-semibold mb-3">Other modules</h2>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
             {modules.map((m) => (
               <button key={m} className="bg-card rounded-2xl p-4 text-left shadow-card hover:shadow-elevated transition-shadow">
@@ -89,6 +103,7 @@ function AdminPage() {
             ))}
           </div>
         </div>
+
       </div>
     </AppShell>
   );
