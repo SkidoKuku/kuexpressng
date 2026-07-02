@@ -11,9 +11,10 @@ import {
   adminGetOfficialVendor,
 } from "@/lib/admin.functions";
 import { formatNaira } from "@/lib/mock-data";
-import { useState } from "react";
-import { BadgeCheck, Plus, Pencil, Trash2, ShieldCheck, ArrowLeft } from "lucide-react";
+import { useRef, useState } from "react";
+import { BadgeCheck, Plus, Pencil, Trash2, ShieldCheck, ArrowLeft, Upload, Loader2, X } from "lucide-react";
 import { toast } from "sonner";
+
 
 export const Route = createFileRoute("/admin/products")({
   ssr: false,
@@ -232,10 +233,8 @@ function ProductDialog({
               <input type="number" className="border rounded-lg px-3 py-2" value={form.stock} onChange={(e) => setForm({ ...form, stock: Number(e.target.value) })} />
             </label>
           </div>
-          <label className="grid gap-1">
-            <span className="text-xs font-semibold text-muted-foreground">Image URL (optional)</span>
-            <input className="border rounded-lg px-3 py-2" value={form.image_url} onChange={(e) => setForm({ ...form, image_url: e.target.value })} placeholder="https://…" />
-          </label>
+          <ImageUploader value={form.image_url} onChange={(url) => setForm({ ...form, image_url: url })} />
+
           <label className="inline-flex items-center gap-2">
             <input type="checkbox" checked={form.is_active} onChange={(e) => setForm({ ...form, is_active: e.target.checked })} />
             <span>Active (visible in marketplace)</span>
