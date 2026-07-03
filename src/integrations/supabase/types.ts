@@ -92,6 +92,45 @@ export type Database = {
         }
         Relationships: []
       }
+      bank_accounts: {
+        Row: {
+          account_name: string
+          account_number: string
+          bank_code: string
+          bank_name: string
+          created_at: string
+          id: string
+          is_default: boolean
+          paystack_recipient_code: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          account_name: string
+          account_number: string
+          bank_code: string
+          bank_name: string
+          created_at?: string
+          id?: string
+          is_default?: boolean
+          paystack_recipient_code?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          account_name?: string
+          account_number?: string
+          bank_code?: string
+          bank_name?: string
+          created_at?: string
+          id?: string
+          is_default?: boolean
+          paystack_recipient_code?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       cart_items: {
         Row: {
           created_at: string
@@ -337,16 +376,20 @@ export type Database = {
       products: {
         Row: {
           category_slug: string
+          colors: string[]
           created_at: string
           description: string | null
           emoji: string
           id: string
           image_url: string | null
+          images: string[]
           is_active: boolean
           name: string
           old_price_kobo: number | null
           price_kobo: number
+          product_type: string | null
           rating: number
+          sizes: string[]
           slug: string
           sold: number
           stock: number
@@ -355,16 +398,20 @@ export type Database = {
         }
         Insert: {
           category_slug: string
+          colors?: string[]
           created_at?: string
           description?: string | null
           emoji?: string
           id?: string
           image_url?: string | null
+          images?: string[]
           is_active?: boolean
           name: string
           old_price_kobo?: number | null
           price_kobo: number
+          product_type?: string | null
           rating?: number
+          sizes?: string[]
           slug: string
           sold?: number
           stock?: number
@@ -373,16 +420,20 @@ export type Database = {
         }
         Update: {
           category_slug?: string
+          colors?: string[]
           created_at?: string
           description?: string | null
           emoji?: string
           id?: string
           image_url?: string | null
+          images?: string[]
           is_active?: boolean
           name?: string
           old_price_kobo?: number | null
           price_kobo?: number
+          product_type?: string | null
           rating?: number
+          sizes?: string[]
           slug?: string
           sold?: number
           stock?: number
@@ -413,6 +464,7 @@ export type Database = {
           full_name: string | null
           id: string
           phone: string | null
+          referral_bonus_paid_at: string | null
           referral_code: string
           referred_by: string | null
           updated_at: string
@@ -423,6 +475,7 @@ export type Database = {
           full_name?: string | null
           id: string
           phone?: string | null
+          referral_bonus_paid_at?: string | null
           referral_code?: string
           referred_by?: string | null
           updated_at?: string
@@ -433,6 +486,7 @@ export type Database = {
           full_name?: string | null
           id?: string
           phone?: string | null
+          referral_bonus_paid_at?: string | null
           referral_code?: string
           referred_by?: string | null
           updated_at?: string
@@ -584,6 +638,63 @@ export type Database = {
           wallet_code?: string
         }
         Relationships: []
+      }
+      withdrawals: {
+        Row: {
+          amount_kobo: number
+          bank_account_id: string
+          created_at: string
+          failure_reason: string | null
+          id: string
+          paystack_reference: string | null
+          paystack_transfer_code: string | null
+          status: string
+          updated_at: string
+          user_id: string
+          wallet_tx_id: string | null
+        }
+        Insert: {
+          amount_kobo: number
+          bank_account_id: string
+          created_at?: string
+          failure_reason?: string | null
+          id?: string
+          paystack_reference?: string | null
+          paystack_transfer_code?: string | null
+          status?: string
+          updated_at?: string
+          user_id: string
+          wallet_tx_id?: string | null
+        }
+        Update: {
+          amount_kobo?: number
+          bank_account_id?: string
+          created_at?: string
+          failure_reason?: string | null
+          id?: string
+          paystack_reference?: string | null
+          paystack_transfer_code?: string | null
+          status?: string
+          updated_at?: string
+          user_id?: string
+          wallet_tx_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "withdrawals_bank_account_id_fkey"
+            columns: ["bank_account_id"]
+            isOneToOne: false
+            referencedRelation: "bank_accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "withdrawals_wallet_tx_id_fkey"
+            columns: ["wallet_tx_id"]
+            isOneToOne: false
+            referencedRelation: "wallet_transactions"
+            referencedColumns: ["id"]
+          },
+        ]
       }
     }
     Views: {

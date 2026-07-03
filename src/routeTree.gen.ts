@@ -26,6 +26,7 @@ import { Route as AuthenticatedSellerRouteImport } from './routes/_authenticated
 import { Route as AuthenticatedOrdersRouteImport } from './routes/_authenticated/orders'
 import { Route as AuthenticatedCheckoutRouteImport } from './routes/_authenticated/checkout'
 import { Route as AuthenticatedCartRouteImport } from './routes/_authenticated/cart'
+import { Route as MarketplaceProductSlugRouteImport } from './routes/marketplace.product.$slug'
 import { Route as AuthenticatedWalletPaystackCallbackRouteImport } from './routes/_authenticated/wallet.paystack-callback'
 import { Route as ApiPublicWebhooksPaystackRouteImport } from './routes/api/public/webhooks/paystack'
 
@@ -113,6 +114,11 @@ const AuthenticatedCartRoute = AuthenticatedCartRouteImport.update({
   path: '/cart',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const MarketplaceProductSlugRoute = MarketplaceProductSlugRouteImport.update({
+  id: '/marketplace/product/$slug',
+  path: '/marketplace/product/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthenticatedWalletPaystackCallbackRoute =
   AuthenticatedWalletPaystackCallbackRouteImport.update({
     id: '/paystack-callback',
@@ -144,6 +150,7 @@ export interface FileRoutesByFullPath {
   '/marketplace/$category': typeof MarketplaceCategoryRoute
   '/marketplace/': typeof MarketplaceIndexRoute
   '/wallet/paystack-callback': typeof AuthenticatedWalletPaystackCallbackRoute
+  '/marketplace/product/$slug': typeof MarketplaceProductSlugRoute
   '/api/public/webhooks/paystack': typeof ApiPublicWebhooksPaystackRoute
 }
 export interface FileRoutesByTo {
@@ -164,6 +171,7 @@ export interface FileRoutesByTo {
   '/marketplace/$category': typeof MarketplaceCategoryRoute
   '/marketplace': typeof MarketplaceIndexRoute
   '/wallet/paystack-callback': typeof AuthenticatedWalletPaystackCallbackRoute
+  '/marketplace/product/$slug': typeof MarketplaceProductSlugRoute
   '/api/public/webhooks/paystack': typeof ApiPublicWebhooksPaystackRoute
 }
 export interface FileRoutesById {
@@ -186,6 +194,7 @@ export interface FileRoutesById {
   '/marketplace/$category': typeof MarketplaceCategoryRoute
   '/marketplace/': typeof MarketplaceIndexRoute
   '/_authenticated/wallet/paystack-callback': typeof AuthenticatedWalletPaystackCallbackRoute
+  '/marketplace/product/$slug': typeof MarketplaceProductSlugRoute
   '/api/public/webhooks/paystack': typeof ApiPublicWebhooksPaystackRoute
 }
 export interface FileRouteTypes {
@@ -208,6 +217,7 @@ export interface FileRouteTypes {
     | '/marketplace/$category'
     | '/marketplace/'
     | '/wallet/paystack-callback'
+    | '/marketplace/product/$slug'
     | '/api/public/webhooks/paystack'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -228,6 +238,7 @@ export interface FileRouteTypes {
     | '/marketplace/$category'
     | '/marketplace'
     | '/wallet/paystack-callback'
+    | '/marketplace/product/$slug'
     | '/api/public/webhooks/paystack'
   id:
     | '__root__'
@@ -249,6 +260,7 @@ export interface FileRouteTypes {
     | '/marketplace/$category'
     | '/marketplace/'
     | '/_authenticated/wallet/paystack-callback'
+    | '/marketplace/product/$slug'
     | '/api/public/webhooks/paystack'
   fileRoutesById: FileRoutesById
 }
@@ -263,6 +275,7 @@ export interface RootRouteChildren {
   ServicesRoute: typeof ServicesRoute
   MarketplaceCategoryRoute: typeof MarketplaceCategoryRoute
   MarketplaceIndexRoute: typeof MarketplaceIndexRoute
+  MarketplaceProductSlugRoute: typeof MarketplaceProductSlugRoute
   ApiPublicWebhooksPaystackRoute: typeof ApiPublicWebhooksPaystackRoute
 }
 
@@ -387,6 +400,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedCartRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/marketplace/product/$slug': {
+      id: '/marketplace/product/$slug'
+      path: '/marketplace/product/$slug'
+      fullPath: '/marketplace/product/$slug'
+      preLoaderRoute: typeof MarketplaceProductSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_authenticated/wallet/paystack-callback': {
       id: '/_authenticated/wallet/paystack-callback'
       path: '/paystack-callback'
@@ -458,18 +478,9 @@ const rootRouteChildren: RootRouteChildren = {
   ServicesRoute: ServicesRoute,
   MarketplaceCategoryRoute: MarketplaceCategoryRoute,
   MarketplaceIndexRoute: MarketplaceIndexRoute,
+  MarketplaceProductSlugRoute: MarketplaceProductSlugRoute,
   ApiPublicWebhooksPaystackRoute: ApiPublicWebhooksPaystackRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}

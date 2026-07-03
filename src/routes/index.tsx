@@ -33,7 +33,7 @@ const quickActions = [
 ];
 
 const promos = [
-  { title: "Refer & earn ₦500", subtitle: "Invite friends to KuExpress", Icon: Gift },
+  { title: "Refer & earn bonuses", subtitle: "Invite friends — earn when they deposit & shop", Icon: Gift },
   { title: "0% fees on bills", subtitle: "Pay airtime, data, electricity", Icon: ElecIcon },
   { title: "Free delivery", subtitle: "On orders above ₦25,000", Icon: Bike },
 ];
@@ -145,10 +145,13 @@ function Home() {
             const oldPrice = p.old_price_kobo ? p.old_price_kobo / 100 : null;
             const off = oldPrice ? Math.round(((oldPrice - price) / oldPrice) * 100) : 0;
             const Icon = iconForProduct(p.name);
+            const primaryImg = (p as any).image_url ?? ((p as any).images?.[0] ?? null);
             return (
-              <Link key={p.id} to="/marketplace" className="bg-card rounded-2xl p-3 shadow-card group">
+              <Link key={p.id} to="/marketplace/product/$slug" params={{ slug: p.slug }} className="bg-card rounded-2xl p-3 shadow-card group">
                 <div className="aspect-square rounded-xl bg-gradient-to-br from-primary-soft to-secondary grid place-items-center text-primary mb-3 relative overflow-hidden">
-                  <Icon size={48} />
+                  {primaryImg
+                    ? <img src={primaryImg} alt={p.name} className="h-full w-full object-cover" loading="lazy" />
+                    : <Icon size={48} />}
                   {off > 0 && (
                     <span className="absolute top-2 left-2 text-[10px] font-bold bg-accent text-accent-foreground px-2 py-0.5 rounded-full">
                       -{off}%

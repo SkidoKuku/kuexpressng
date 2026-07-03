@@ -11,7 +11,7 @@ export const getMyVendor = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const { data, error } = await context.supabase
       .from("vendors")
-      .select("id,name,slug,emoji,rating,is_active,created_at")
+      .select("id,name,slug,emoji,rating,is_active,is_official,is_verified,created_at")
       .eq("owner_id", context.userId)
       .maybeSingle();
     if (error) throw new Error(error.message);
@@ -53,7 +53,7 @@ export const listMyProducts = createServerFn({ method: "GET" })
     if (!vendor) return [];
     const { data, error } = await context.supabase
       .from("products")
-      .select("id,name,slug,description,price_kobo,old_price_kobo,emoji,image_url,stock,sold,is_active,category_slug,created_at")
+      .select("id,name,slug,description,price_kobo,old_price_kobo,emoji,image_url,images,colors,sizes,product_type,stock,sold,is_active,category_slug,created_at")
       .eq("vendor_id", vendor.id)
       .order("created_at", { ascending: false });
     if (error) throw new Error(error.message);
@@ -70,6 +70,10 @@ const upsertProductSchema = z.object({
   stock: z.number().int().min(0).max(100_000).default(10),
   emoji: z.string().min(1).max(8).default("📦"),
   image_url: z.string().url().optional().nullable(),
+  images: z.array(z.string().url()).max(8).default([]),
+  colors: z.array(z.string().min(1).max(30)).max(20).default([]),
+  sizes: z.array(z.string().min(1).max(20)).max(20).default([]),
+  product_type: z.string().max(60).optional().nullable(),
   is_active: z.boolean().default(true),
 });
 
@@ -89,7 +93,11 @@ export const upsertProduct = createServerFn({ method: "POST" })
       old_price_kobo: data.old_price_naira ? data.old_price_naira * 100 : null,
       stock: data.stock,
       emoji: data.emoji,
-      image_url: data.image_url ?? null,
+      image_url: data.image_url ?? (data.images[0] ?? null),
+      images: data.images,
+      colors: data.colors,
+      sizes: data.sizes,
+      product_type: data.product_type ?? null,
       is_active: data.is_active,
     };
 

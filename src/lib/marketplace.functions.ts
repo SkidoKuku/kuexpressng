@@ -35,7 +35,7 @@ export const listProducts = createServerFn({ method: "GET" })
     const sb = publicClient();
     let q = sb
       .from("products")
-      .select("id,name,slug,price_kobo,old_price_kobo,emoji,image_url,rating,sold,category_slug,vendor:vendors(name,slug,emoji,rating)")
+      .select("id,name,slug,price_kobo,old_price_kobo,emoji,image_url,images,rating,sold,category_slug,vendor:vendors(name,slug,emoji,rating,is_official,is_verified)")
       .eq("is_active", true)
       .order("sold", { ascending: false })
       .limit(data.limit);
@@ -44,6 +44,20 @@ export const listProducts = createServerFn({ method: "GET" })
     const { data: rows, error } = await q;
     if (error) throw new Error(error.message);
     return rows ?? [];
+  });
+
+export const getProductBySlug = createServerFn({ method: "GET" })
+  .inputValidator((d: unknown) => z.object({ slug: z.string().min(1).max(120) }).parse(d))
+  .handler(async ({ data }) => {
+    const sb = publicClient();
+    const { data: p, error } = await sb
+      .from("products")
+      .select("id,name,slug,description,price_kobo,old_price_kobo,emoji,image_url,images,colors,sizes,product_type,rating,sold,stock,category_slug,vendor:vendors(id,name,slug,emoji,rating,is_official,is_verified)")
+      .eq("slug", data.slug)
+      .eq("is_active", true)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    return p;
   });
 
 export const globalSearch = createServerFn({ method: "GET" })
@@ -66,7 +80,7 @@ export const listVendors = createServerFn({ method: "GET" }).handler(async () =>
   const sb = publicClient();
   const { data, error } = await sb
     .from("vendors")
-    .select("id,name,slug,rating,emoji")
+    .select("id,name,slug,rating,emoji,is_official,is_verified")
     .eq("is_active", true)
     .order("rating", { ascending: false })
     .limit(20);
