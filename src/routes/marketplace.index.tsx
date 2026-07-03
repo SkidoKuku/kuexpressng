@@ -111,25 +111,28 @@ function Marketplace() {
               const off = oldPrice ? Math.round(((oldPrice - price) / oldPrice) * 100) : 0;
               const pending = addMut.isPending && addMut.variables === p.id;
               const Icon = iconForProduct(p.name);
+              const primaryImg = (p as any).image_url ?? ((p as any).images?.[0] ?? null);
               return (
                 <div key={p.id} className="bg-card rounded-2xl p-3 shadow-card">
-                  <div className="aspect-square rounded-xl bg-gradient-to-br from-primary-soft to-secondary text-primary grid place-items-center mb-3 relative overflow-hidden">
-                    {(p as any).image_url
-                      ? <img src={(p as any).image_url} alt={p.name} className="h-full w-full object-cover" loading="lazy" />
-                      : <Icon size={48} />}
-                    {off > 0 && (
-                      <span className="absolute top-2 left-2 text-[10px] font-bold bg-accent text-accent-foreground px-2 py-0.5 rounded-full">-{off}%</span>
-                    )}
-                  </div>
-                  <div className="text-xs font-medium line-clamp-2 min-h-[2.2rem]">{p.name}</div>
-                  <div className="text-[10px] text-muted-foreground">{p.vendor?.name}</div>
-                  <div className="mt-1.5 flex items-baseline gap-1.5">
-                    <span className="font-bold text-sm">{formatNaira(price)}</span>
-                    {oldPrice && <span className="text-[10px] text-muted-foreground line-through">{formatNaira(oldPrice)}</span>}
-                  </div>
-                  <div className="mt-1 flex items-center gap-1 text-[10px] text-muted-foreground">
-                    <Star size={10} className="fill-accent text-accent" /> {p.rating} · {p.sold} sold
-                  </div>
+                  <Link to="/marketplace/product/$slug" params={{ slug: p.slug }} className="block">
+                    <div className="aspect-square rounded-xl bg-gradient-to-br from-primary-soft to-secondary text-primary grid place-items-center mb-3 relative overflow-hidden">
+                      {primaryImg
+                        ? <img src={primaryImg} alt={p.name} className="h-full w-full object-cover" loading="lazy" />
+                        : <Icon size={48} />}
+                      {off > 0 && (
+                        <span className="absolute top-2 left-2 text-[10px] font-bold bg-accent text-accent-foreground px-2 py-0.5 rounded-full">-{off}%</span>
+                      )}
+                    </div>
+                    <div className="text-xs font-medium line-clamp-2 min-h-[2.2rem]">{p.name}</div>
+                    <div className="text-[10px] text-muted-foreground">{p.vendor?.name}</div>
+                    <div className="mt-1.5 flex items-baseline gap-1.5">
+                      <span className="font-bold text-sm">{formatNaira(price)}</span>
+                      {oldPrice && <span className="text-[10px] text-muted-foreground line-through">{formatNaira(oldPrice)}</span>}
+                    </div>
+                    <div className="mt-1 flex items-center gap-1 text-[10px] text-muted-foreground">
+                      <Star size={10} className="fill-accent text-accent" /> {p.rating} · {p.sold} sold
+                    </div>
+                  </Link>
                   <button
                     onClick={() => handleAdd(p.id)}
                     disabled={pending}
