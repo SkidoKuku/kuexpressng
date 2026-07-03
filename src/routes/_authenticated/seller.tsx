@@ -1,12 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { AppShell } from "@/components/kx/AppShell";
 import { formatNaira } from "@/lib/mock-data";
-import { Store, Package, Plus, TrendingUp, Wallet, Receipt, Loader2, Pencil, Trash2, X, Upload, AlertCircle } from "lucide-react";
-import { useState, useRef } from "react";
+import { Store, Package, Plus, TrendingUp, Wallet, Receipt, Loader2, Pencil, Trash2, X, Upload, AlertCircle, Landmark, ArrowDownToLine, CheckCircle2, XCircle, Clock } from "lucide-react";
+import { useState, useRef, useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { getMyVendor, createVendor, listMyProducts, upsertProduct, deleteProduct, getSellerStats } from "@/lib/seller.functions";
 import { listCategories } from "@/lib/marketplace.functions";
+import { listBanks, resolveAccount, saveBankAccount, listBankAccounts, deleteBankAccount, withdrawToBank, listMyWithdrawals } from "@/lib/bank.functions";
+import { getWalletSummary } from "@/lib/wallet.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
@@ -25,6 +27,10 @@ type Product = {
   stock: number;
   emoji: string;
   image_url: string | null;
+  images: string[] | null;
+  colors: string[] | null;
+  sizes: string[] | null;
+  product_type: string | null;
   is_active: boolean;
   sold: number;
 };
@@ -38,9 +44,9 @@ function SellerPage() {
   const remove = useServerFn(deleteProduct);
 
   const { data: vendor, isLoading } = useQuery({ queryKey: ["my-vendor"], queryFn: () => fetchVendor() });
-
   const [editing, setEditing] = useState<Product | null>(null);
   const [showForm, setShowForm] = useState(false);
+  const [showWithdraw, setShowWithdraw] = useState(false);
 
   const createVendorMut = useMutation({
     mutationFn: (input: { name: string; emoji: string }) => createV({ data: input }),
@@ -51,9 +57,7 @@ function SellerPage() {
   const { data: products = [] } = useQuery({
     queryKey: ["my-products"], queryFn: () => fetchProducts() as Promise<Product[]>, enabled: !!vendor,
   });
-  const { data: stats } = useQuery({
-    queryKey: ["seller-stats"], queryFn: () => fetchStats(), enabled: !!vendor,
-  });
+  const { data: stats } = useQuery({ queryKey: ["seller-stats"], queryFn: () => fetchStats(), enabled: !!vendor });
 
   const deleteMut = useMutation({
     mutationFn: (id: string) => remove({ data: { id } }),
@@ -86,7 +90,7 @@ function SellerPage() {
 
   return (
     <AppShell>
-      <div className="mx-auto max-w-6xl px-4 pt-4 md:pt-8">
+      <div className="mx-auto max-w-6xl px-4 pt-4 md:pt-8 pb-16">
         <div className="flex items-start justify-between gap-3 flex-wrap">
           <div>
             <h1 className="text-2xl md:text-3xl font-bold flex items-center gap-2">
@@ -94,9 +98,14 @@ function SellerPage() {
             </h1>
             <p className="text-sm text-muted-foreground">Store · /{vendor.slug} · ⭐ {vendor.rating}</p>
           </div>
-          <button onClick={() => { setEditing(null); setShowForm(true); }} className="rounded-full bg-primary text-primary-foreground px-5 py-2.5 text-sm font-semibold inline-flex items-center gap-1">
-            <Plus size={14} /> Add product
-          </button>
+          <div className="flex gap-2">
+            <button onClick={() => setShowWithdraw(true)} className="rounded-full border border-primary text-primary px-4 py-2.5 text-sm font-semibold inline-flex items-center gap-1.5">
+              <ArrowDownToLine size={14} /> Withdraw
+            </button>
+            <button onClick={() => { setEditing(null); setShowForm(true); }} className="rounded-full bg-primary text-primary-foreground px-5 py-2.5 text-sm font-semibold inline-flex items-center gap-1">
+              <Plus size={14} /> Add product
+            </button>
+          </div>
         </div>
 
         <div className="mt-5 grid grid-cols-2 md:grid-cols-4 gap-3">
@@ -163,10 +172,12 @@ function SellerPage() {
           </div>
         </div>
 
+        <WithdrawalHistory />
+
         <div className="mt-6 bg-accent-soft text-accent-foreground rounded-2xl p-4 flex items-start gap-3 shadow-card">
           <AlertCircle size={18} />
           <div className="text-xs">
-            Payouts are credited automatically to your KuExpress wallet the moment a customer's payment clears. KuExpress retains a flat <strong>5%</strong> platform fee per item.
+            Payouts are credited automatically to your KuExpress wallet the moment a customer's payment clears. Withdraw to your bank anytime — KuExpress keeps a flat <strong>5%</strong> platform fee per item, nothing else.
           </div>
         </div>
       </div>
@@ -184,6 +195,7 @@ function SellerPage() {
           }}
         />
       )}
+      {showWithdraw && <WithdrawModal onClose={() => setShowWithdraw(false)} />}
     </AppShell>
   );
 }
@@ -218,6 +230,8 @@ function CreateStoreForm({ onSubmit, pending }: { onSubmit: (d: { name: string; 
   );
 }
 
+/* ---------------- Product form with multi-image & variants ---------------- */
+
 function ProductForm({ vendorId, product, onClose, onSaved }: { vendorId: string; product: Product | null; onClose: () => void; onSaved: () => void }) {
   const fetchCategories = useServerFn(listCategories);
   const save = useServerFn(upsertProduct);
@@ -230,43 +244,75 @@ function ProductForm({ vendorId, product, onClose, onSaved }: { vendorId: string
   const [oldPrice, setOldPrice] = useState(product?.old_price_kobo ? product.old_price_kobo / 100 : 0);
   const [stock, setStock] = useState(product?.stock ?? 10);
   const [emoji, setEmoji] = useState(product?.emoji ?? "📦");
-  const [imageUrl, setImageUrl] = useState<string | null>(product?.image_url ?? null);
+  const [productType, setProductType] = useState(product?.product_type ?? "");
   const [isActive, setIsActive] = useState(product?.is_active ?? true);
+
+  const initialImages = useMemo(() => {
+    const list = [product?.image_url, ...(product?.images ?? [])].filter(Boolean) as string[];
+    return Array.from(new Set(list));
+  }, [product]);
+  const [images, setImages] = useState<string[]>(initialImages);
+  const [primaryIdx, setPrimaryIdx] = useState(0);
+
+  const [colors, setColors] = useState<string[]>(product?.colors ?? []);
+  const [colorInput, setColorInput] = useState("");
+  const [sizes, setSizes] = useState<string[]>(product?.sizes ?? []);
+  const [sizeInput, setSizeInput] = useState("");
+
   const [uploading, setUploading] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
-  async function handleFile(file: File) {
-    if (file.size > 5 * 1024 * 1024) return toast.error("Image must be under 5MB");
+  async function handleFiles(files: FileList) {
+    if (images.length + files.length > 8) return toast.error("Max 8 images per product");
     setUploading(true);
     try {
-      const ext = file.name.split(".").pop() || "jpg";
-      const path = `${vendorId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
-      const { error: upErr } = await supabase.storage.from("product-images").upload(path, file, { contentType: file.type, upsert: false });
-      if (upErr) throw upErr;
-      const { data: signed } = await supabase.storage.from("product-images").createSignedUrl(path, 60 * 60 * 24 * 365 * 5);
-      if (!signed?.signedUrl) throw new Error("Could not create image URL");
-      setImageUrl(signed.signedUrl);
-      toast.success("Image uploaded");
+      const uploads = await Promise.all(Array.from(files).map(async (file) => {
+        if (!/^image\/(png|jpe?g|webp)$/i.test(file.type)) throw new Error(`${file.name}: only PNG/JPG/WebP allowed`);
+        if (file.size > 5 * 1024 * 1024) throw new Error(`${file.name}: must be under 5MB`);
+        const ext = file.name.split(".").pop() || "jpg";
+        const path = `${vendorId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+        const { error: upErr } = await supabase.storage.from("product-images").upload(path, file, { contentType: file.type, upsert: false });
+        if (upErr) throw upErr;
+        const { data: signed } = await supabase.storage.from("product-images").createSignedUrl(path, 60 * 60 * 24 * 365 * 5);
+        if (!signed?.signedUrl) throw new Error("Could not create image URL");
+        return signed.signedUrl;
+      }));
+      setImages([...images, ...uploads]);
+      toast.success(`Uploaded ${uploads.length} image${uploads.length > 1 ? "s" : ""}`);
     } catch (e: any) {
       toast.error(e.message || "Upload failed");
     } finally {
       setUploading(false);
+      if (fileRef.current) fileRef.current.value = "";
     }
   }
 
+  function removeImage(i: number) {
+    setImages(images.filter((_, idx) => idx !== i));
+    if (primaryIdx === i) setPrimaryIdx(0);
+    else if (primaryIdx > i) setPrimaryIdx(primaryIdx - 1);
+  }
+
   const saveMut = useMutation({
-    mutationFn: () => save({ data: {
-      id: product?.id,
-      name: name.trim(),
-      description: description.trim() || null,
-      category_slug: category,
-      price_naira: Math.round(price),
-      old_price_naira: oldPrice > price ? Math.round(oldPrice) : null,
-      stock: Math.max(0, Math.floor(stock)),
-      emoji,
-      image_url: imageUrl,
-      is_active: isActive,
-    }}),
+    mutationFn: () => {
+      const ordered = images.length > 0 ? [images[primaryIdx], ...images.filter((_, i) => i !== primaryIdx)] : [];
+      return save({ data: {
+        id: product?.id,
+        name: name.trim(),
+        description: description.trim() || null,
+        category_slug: category,
+        price_naira: Math.round(price),
+        old_price_naira: oldPrice > price ? Math.round(oldPrice) : null,
+        stock: Math.max(0, Math.floor(stock)),
+        emoji,
+        image_url: ordered[0] ?? null,
+        images: ordered,
+        colors,
+        sizes,
+        product_type: productType.trim() || null,
+        is_active: isActive,
+      }});
+    },
     onSuccess: () => { toast.success(product ? "Product updated" : "Product added"); onSaved(); },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -278,29 +324,41 @@ function ProductForm({ vendorId, product, onClose, onSaved }: { vendorId: string
     saveMut.mutate();
   }
 
+  function addTag(value: string, list: string[], setter: (v: string[]) => void, clear: () => void) {
+    const t = value.trim();
+    if (!t) return;
+    if (list.includes(t)) return clear();
+    setter([...list, t]);
+    clear();
+  }
+
   return (
     <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm grid place-items-end md:place-items-center p-0 md:p-4" onClick={onClose}>
-      <div className="bg-card w-full md:max-w-lg rounded-t-3xl md:rounded-3xl shadow-elevated max-h-[92vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+      <div className="bg-card w-full md:max-w-2xl rounded-t-3xl md:rounded-3xl shadow-elevated max-h-[92vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
         <div className="sticky top-0 bg-card z-10 flex items-center justify-between p-5 border-b border-border">
           <h2 className="font-bold">{product ? "Edit product" : "Add product"}</h2>
           <button onClick={onClose} className="h-8 w-8 grid place-items-center rounded-full hover:bg-muted"><X size={16} /></button>
         </div>
 
         <div className="p-5 space-y-4">
+          {/* Multi-image */}
           <div>
-            <label className="text-xs font-semibold text-muted-foreground">Product image</label>
-            <div className="mt-1 flex items-center gap-3">
-              <div className="h-20 w-20 rounded-xl bg-muted grid place-items-center text-3xl overflow-hidden">
-                {imageUrl ? <img src={imageUrl} alt="" className="h-full w-full object-cover" /> : emoji}
-              </div>
-              <div className="flex-1">
-                <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) handleFile(f); }} />
-                <button type="button" onClick={() => fileRef.current?.click()} disabled={uploading} className="inline-flex items-center gap-2 rounded-full bg-primary-soft text-primary px-4 py-2 text-xs font-semibold">
-                  {uploading ? <Loader2 size={12} className="animate-spin" /> : <Upload size={12} />} {imageUrl ? "Replace image" : "Upload image"}
+            <label className="text-xs font-semibold text-muted-foreground">Product images (up to 8) — click one to set as front image</label>
+            <div className="mt-2 grid grid-cols-4 gap-2">
+              {images.map((url, i) => (
+                <div key={url} className={`relative aspect-square rounded-xl overflow-hidden border-2 cursor-pointer ${primaryIdx === i ? "border-primary" : "border-transparent"}`} onClick={() => setPrimaryIdx(i)}>
+                  <img src={url} alt="" className="h-full w-full object-cover" />
+                  {primaryIdx === i && <span className="absolute bottom-1 left-1 text-[9px] font-bold uppercase bg-primary text-primary-foreground rounded px-1.5">Front</span>}
+                  <button type="button" onClick={(e) => { e.stopPropagation(); removeImage(i); }} className="absolute top-1 right-1 h-5 w-5 rounded-full bg-black/60 text-white grid place-items-center"><X size={10} /></button>
+                </div>
+              ))}
+              {images.length < 8 && (
+                <button type="button" onClick={() => fileRef.current?.click()} disabled={uploading} className="aspect-square rounded-xl border-2 border-dashed grid place-items-center text-muted-foreground hover:border-primary hover:text-primary">
+                  {uploading ? <Loader2 size={16} className="animate-spin" /> : <Upload size={16} />}
                 </button>
-                {imageUrl && <button type="button" onClick={() => setImageUrl(null)} className="ml-2 text-xs text-destructive">Remove</button>}
-              </div>
+              )}
             </div>
+            <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" multiple className="hidden" onChange={(e) => { if (e.target.files?.length) handleFiles(e.target.files); }} />
           </div>
 
           <Row label="Product name"><input value={name} onChange={(e) => setName(e.target.value)} className={input} placeholder="e.g. Wireless Earbuds Pro" /></Row>
@@ -311,14 +369,42 @@ function ProductForm({ vendorId, product, onClose, onSaved }: { vendorId: string
             </select>
           </Row>
           <Row label="Description"><textarea value={description ?? ""} onChange={(e) => setDescription(e.target.value)} rows={3} className={input} placeholder="What makes this product great?" /></Row>
+
           <div className="grid grid-cols-2 gap-3">
+            <Row label="Type (e.g. Smartphone, T-shirt)"><input value={productType} onChange={(e) => setProductType(e.target.value)} className={input} placeholder="Optional" /></Row>
+            <Row label="Emoji fallback"><input value={emoji} onChange={(e) => setEmoji(e.target.value)} maxLength={4} className={`${input} text-center text-lg`} /></Row>
+          </div>
+
+          <Row label="Available colours">
+            <div className="flex flex-wrap gap-1.5 mb-2">
+              {colors.map((c) => (
+                <span key={c} className="text-xs bg-muted rounded-full px-2 py-0.5 inline-flex items-center gap-1">
+                  {c} <button onClick={() => setColors(colors.filter((x) => x !== c))} className="text-muted-foreground"><X size={10} /></button>
+                </span>
+              ))}
+            </div>
+            <div className="flex gap-2">
+              <input value={colorInput} onChange={(e) => setColorInput(e.target.value)} onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), addTag(colorInput, colors, setColors, () => setColorInput("")))} className={input} placeholder="e.g. Black, then press Enter" />
+            </div>
+          </Row>
+
+          <Row label="Available sizes">
+            <div className="flex flex-wrap gap-1.5 mb-2">
+              {sizes.map((s) => (
+                <span key={s} className="text-xs bg-muted rounded-full px-2 py-0.5 inline-flex items-center gap-1">
+                  {s} <button onClick={() => setSizes(sizes.filter((x) => x !== s))} className="text-muted-foreground"><X size={10} /></button>
+                </span>
+              ))}
+            </div>
+            <input value={sizeInput} onChange={(e) => setSizeInput(e.target.value)} onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), addTag(sizeInput, sizes, setSizes, () => setSizeInput("")))} className={input} placeholder="e.g. XL, then press Enter" />
+          </Row>
+
+          <div className="grid grid-cols-3 gap-3">
             <Row label="Price (₦)"><input type="number" value={price || ""} onChange={(e) => setPrice(Number(e.target.value))} className={input} /></Row>
             <Row label="Old price (₦)"><input type="number" value={oldPrice || ""} onChange={(e) => setOldPrice(Number(e.target.value))} className={input} placeholder="optional" /></Row>
-          </div>
-          <div className="grid grid-cols-2 gap-3">
             <Row label="Stock"><input type="number" value={stock} onChange={(e) => setStock(Number(e.target.value))} className={input} /></Row>
-            <Row label="Emoji"><input value={emoji} onChange={(e) => setEmoji(e.target.value)} maxLength={4} className={`${input} text-center text-lg`} /></Row>
           </div>
+
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} className="h-4 w-4" />
             Live (visible in marketplace)
@@ -339,6 +425,181 @@ function ProductForm({ vendorId, product, onClose, onSaved }: { vendorId: string
             {saveMut.isPending && <Loader2 size={14} className="animate-spin" />} {product ? "Save changes" : "Publish product"}
           </button>
         </div>
+      </div>
+    </div>
+  );
+}
+
+/* ---------------- Withdrawal ---------------- */
+
+function WithdrawModal({ onClose }: { onClose: () => void }) {
+  const qc = useQueryClient();
+  const banksFn = useServerFn(listBanks);
+  const resolveFn = useServerFn(resolveAccount);
+  const saveFn = useServerFn(saveBankAccount);
+  const acctsFn = useServerFn(listBankAccounts);
+  const delFn = useServerFn(deleteBankAccount);
+  const withdrawFn = useServerFn(withdrawToBank);
+  const walletFn = useServerFn(getWalletSummary);
+
+  const { data: banks = [] } = useQuery({ queryKey: ["ng-banks"], queryFn: () => banksFn(), staleTime: 60 * 60 * 1000 });
+  const { data: accounts = [] } = useQuery({ queryKey: ["bank-accounts"], queryFn: () => acctsFn() });
+  const { data: wallet } = useQuery({ queryKey: ["wallet-summary"], queryFn: () => walletFn() });
+
+  const balance = (wallet?.balance_kobo ?? 0) / 100;
+
+  const [bankCode, setBankCode] = useState("");
+  const [accountNumber, setAccountNumber] = useState("");
+  const [accountName, setAccountName] = useState("");
+  const [resolving, setResolving] = useState(false);
+  const [amount, setAmount] = useState<number>(0);
+  const [selectedAcct, setSelectedAcct] = useState<string>("");
+
+  const bank = banks.find((b) => b.code === bankCode);
+
+  async function tryResolve(nextAcct: string, nextCode: string) {
+    if (nextAcct.length === 10 && nextCode) {
+      setResolving(true); setAccountName("");
+      try {
+        const res = await resolveFn({ data: { account_number: nextAcct, bank_code: nextCode } });
+        setAccountName(res.account_name);
+      } catch (e: any) { toast.error(e.message || "Couldn't verify account"); }
+      finally { setResolving(false); }
+    }
+  }
+
+  const addAcctMut = useMutation({
+    mutationFn: () => saveFn({ data: {
+      bank_code: bankCode, bank_name: bank!.name, account_number: accountNumber, account_name: accountName, make_default: true,
+    }}),
+    onSuccess: () => {
+      toast.success("Bank added"); qc.invalidateQueries({ queryKey: ["bank-accounts"] });
+      setBankCode(""); setAccountNumber(""); setAccountName("");
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const delAcctMut = useMutation({
+    mutationFn: (id: string) => delFn({ data: { id } }),
+    onSuccess: () => { toast.success("Removed"); qc.invalidateQueries({ queryKey: ["bank-accounts"] }); },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const withdrawMut = useMutation({
+    mutationFn: () => withdrawFn({ data: { bank_account_id: selectedAcct, amount_naira: amount } }),
+    onSuccess: () => {
+      toast.success("Withdrawal submitted — funds are on the way");
+      qc.invalidateQueries({ queryKey: ["wallet-summary"] });
+      qc.invalidateQueries({ queryKey: ["my-withdrawals"] });
+      onClose();
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/50 grid place-items-end md:place-items-center p-0 md:p-4" onClick={onClose}>
+      <div className="bg-card w-full md:max-w-lg rounded-t-3xl md:rounded-3xl shadow-elevated max-h-[92vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+        <div className="sticky top-0 bg-card z-10 flex items-center justify-between p-5 border-b border-border">
+          <h2 className="font-bold flex items-center gap-2"><ArrowDownToLine size={18} /> Withdraw to bank</h2>
+          <button onClick={onClose} className="h-8 w-8 grid place-items-center rounded-full hover:bg-muted"><X size={16} /></button>
+        </div>
+
+        <div className="p-5 space-y-4">
+          <div className="bg-primary-soft text-primary rounded-2xl p-4">
+            <div className="text-xs opacity-80">Available balance</div>
+            <div className="text-2xl font-bold">{formatNaira(balance)}</div>
+            <div className="text-[11px] opacity-80 mt-1">Your seller payouts sit in your wallet — withdraw them to your bank anytime.</div>
+          </div>
+
+          {/* Saved accounts */}
+          {accounts.length > 0 && (
+            <div>
+              <div className="text-xs font-semibold text-muted-foreground mb-2">Your bank accounts</div>
+              <div className="space-y-2">
+                {accounts.map((a: any) => (
+                  <label key={a.id} className={`flex items-center gap-3 rounded-xl border p-3 cursor-pointer ${selectedAcct === a.id ? "border-primary bg-primary-soft/30" : "border-border"}`}>
+                    <input type="radio" checked={selectedAcct === a.id} onChange={() => setSelectedAcct(a.id)} />
+                    <Landmark size={18} className="text-muted-foreground" />
+                    <div className="flex-1 min-w-0">
+                      <div className="text-sm font-semibold truncate">{a.account_name}</div>
+                      <div className="text-xs text-muted-foreground">{a.bank_name} · {a.account_number}</div>
+                    </div>
+                    <button type="button" onClick={(e) => { e.preventDefault(); if (confirm("Remove this bank?")) delAcctMut.mutate(a.id); }} className="text-destructive"><Trash2 size={14} /></button>
+                  </label>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Add new bank account */}
+          <details className="rounded-xl border border-border p-3" open={accounts.length === 0}>
+            <summary className="text-sm font-semibold cursor-pointer">+ Add a new bank account</summary>
+            <div className="space-y-3 mt-3">
+              <Row label="Select your bank">
+                <select value={bankCode} onChange={(e) => { setBankCode(e.target.value); setAccountName(""); tryResolve(accountNumber, e.target.value); }} className={input}>
+                  <option value="">Select bank…</option>
+                  {banks.map((b) => <option key={b.code} value={b.code}>{b.name}</option>)}
+                </select>
+              </Row>
+              <Row label="10-digit account number">
+                <input value={accountNumber} onChange={(e) => { const v = e.target.value.replace(/\D/g, "").slice(0, 10); setAccountNumber(v); tryResolve(v, bankCode); }} inputMode="numeric" className={input} placeholder="0123456789" />
+              </Row>
+              <div className="rounded-xl bg-muted p-3 min-h-[48px] flex items-center gap-2 text-sm">
+                {resolving ? <><Loader2 size={14} className="animate-spin" /> Verifying…</>
+                  : accountName ? <><CheckCircle2 size={14} className="text-success" /> <span className="font-semibold">{accountName}</span></>
+                  : <span className="text-muted-foreground text-xs">Account name will appear here after verification</span>}
+              </div>
+              <button disabled={!accountName || addAcctMut.isPending} onClick={() => addAcctMut.mutate()} className="w-full rounded-full bg-primary text-primary-foreground py-2.5 text-sm font-semibold disabled:opacity-60 inline-flex items-center justify-center gap-2">
+                {addAcctMut.isPending && <Loader2 size={14} className="animate-spin" />} Save bank account
+              </button>
+            </div>
+          </details>
+
+          {/* Amount + withdraw */}
+          {accounts.length > 0 && (
+            <>
+              <Row label="Amount (₦)">
+                <input type="number" value={amount || ""} onChange={(e) => setAmount(Number(e.target.value))} className={input} placeholder="Minimum ₦500" />
+              </Row>
+              <button
+                disabled={!selectedAcct || amount < 500 || amount > balance || withdrawMut.isPending}
+                onClick={() => withdrawMut.mutate()}
+                className="w-full rounded-full bg-primary text-primary-foreground py-3 font-semibold disabled:opacity-60 inline-flex items-center justify-center gap-2"
+              >
+                {withdrawMut.isPending && <Loader2 size={14} className="animate-spin" />} Withdraw {amount ? formatNaira(amount) : ""}
+              </button>
+              {amount > balance && <p className="text-xs text-destructive text-center">Amount exceeds your wallet balance</p>}
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function WithdrawalHistory() {
+  const fn = useServerFn(listMyWithdrawals);
+  const { data = [] } = useQuery({ queryKey: ["my-withdrawals"], queryFn: () => fn() });
+  if (data.length === 0) return null;
+  return (
+    <div className="mt-6 bg-card rounded-2xl shadow-card p-5">
+      <h2 className="font-semibold mb-3">Withdrawal history</h2>
+      <div className="divide-y divide-border">
+        {data.map((w: any) => {
+          const Icon = w.status === "success" ? CheckCircle2 : w.status === "failed" ? XCircle : Clock;
+          const color = w.status === "success" ? "text-success" : w.status === "failed" ? "text-destructive" : "text-muted-foreground";
+          return (
+            <div key={w.id} className="flex items-start gap-3 py-3">
+              <Icon size={18} className={color} />
+              <div className="flex-1 min-w-0">
+                <div className="text-sm font-medium">{formatNaira(Number(w.amount_kobo) / 100)} → {w.bank_account?.bank_name}</div>
+                <div className="text-[11px] text-muted-foreground">{w.bank_account?.account_name} · {w.bank_account?.account_number} · {new Date(w.created_at).toLocaleString()}</div>
+                {w.failure_reason && <div className="text-[11px] text-destructive mt-0.5">{w.failure_reason}</div>}
+              </div>
+              <span className={`text-xs font-semibold capitalize ${color}`}>{w.status}</span>
+            </div>
+          );
+        })}
       </div>
     </div>
   );
