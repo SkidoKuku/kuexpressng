@@ -288,8 +288,9 @@ function ImageUploader({ value, onChange }: { value: string; onChange: (url: str
         contentType: file.type,
       });
       if (error) throw error;
-      const { data } = supabase.storage.from("product-images").getPublicUrl(path);
-      onChange(data.publicUrl);
+      const { data: signed } = await supabase.storage.from("product-images").createSignedUrl(path, 60 * 60 * 24 * 365 * 5);
+      if (!signed?.signedUrl) throw new Error("Could not create signed URL");
+      onChange(signed.signedUrl);
       toast.success("Image uploaded");
     } catch (e: any) {
       toast.error(e.message || "Upload failed");

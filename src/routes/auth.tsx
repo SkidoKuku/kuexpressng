@@ -31,11 +31,12 @@ function AuthPage() {
     setLoading(true);
     try {
       if (mode === "register") {
+        const ref = new URLSearchParams(window.location.search).get("ref")?.trim().toUpperCase() || null;
         const { error } = await supabase.auth.signUp({
           email, password,
           options: {
             emailRedirectTo: window.location.origin,
-            data: { full_name: fullName, phone },
+            data: { full_name: fullName, phone, referral_code: ref },
           },
         });
         if (error) throw error;
