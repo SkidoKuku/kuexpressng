@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { AppShell } from "@/components/kx/AppShell";
+import { BannerCarousel } from "@/components/kx/BannerCarousel";
 import bannerAsset from "@/assets/kuexpress-banner.png.asset.json";
 import {
   Smartphone, Wifi, Zap as ElecIcon, Tv, Wallet as WalletIcon, Package,
