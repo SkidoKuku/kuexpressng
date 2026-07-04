@@ -8,7 +8,7 @@ export const getCart = createServerFn({ method: "GET" })
     const { supabase, userId } = context;
     const { data, error } = await supabase
       .from("cart_items")
-      .select("id,qty,product:products(id,name,slug,price_kobo,old_price_kobo,emoji,vendor:vendors(name))")
+      .select("id,qty,product:products(id,name,slug,price_kobo,old_price_kobo,emoji,image_url,images,vendor:vendors(name))")
       .eq("user_id", userId)
       .order("created_at", { ascending: false });
     if (error) throw new Error(error.message);
