@@ -20,6 +20,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as MarketplaceIndexRouteImport } from './routes/marketplace.index'
 import { Route as MarketplaceCategoryRouteImport } from './routes/marketplace.$category'
 import { Route as AdminProductsRouteImport } from './routes/admin.products'
+import { Route as AdminBannersRouteImport } from './routes/admin.banners'
 import { Route as AdminAuditLogsRouteImport } from './routes/admin.audit-logs'
 import { Route as AuthenticatedWalletRouteImport } from './routes/_authenticated/wallet'
 import { Route as AuthenticatedSellerRouteImport } from './routes/_authenticated/seller'
@@ -84,6 +85,11 @@ const AdminProductsRoute = AdminProductsRouteImport.update({
   path: '/products',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminBannersRoute = AdminBannersRouteImport.update({
+  id: '/banners',
+  path: '/banners',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminAuditLogsRoute = AdminAuditLogsRouteImport.update({
   id: '/audit-logs',
   path: '/audit-logs',
@@ -146,6 +152,7 @@ export interface FileRoutesByFullPath {
   '/seller': typeof AuthenticatedSellerRoute
   '/wallet': typeof AuthenticatedWalletRouteWithChildren
   '/admin/audit-logs': typeof AdminAuditLogsRoute
+  '/admin/banners': typeof AdminBannersRoute
   '/admin/products': typeof AdminProductsRoute
   '/marketplace/$category': typeof MarketplaceCategoryRoute
   '/marketplace/': typeof MarketplaceIndexRoute
@@ -167,6 +174,7 @@ export interface FileRoutesByTo {
   '/seller': typeof AuthenticatedSellerRoute
   '/wallet': typeof AuthenticatedWalletRouteWithChildren
   '/admin/audit-logs': typeof AdminAuditLogsRoute
+  '/admin/banners': typeof AdminBannersRoute
   '/admin/products': typeof AdminProductsRoute
   '/marketplace/$category': typeof MarketplaceCategoryRoute
   '/marketplace': typeof MarketplaceIndexRoute
@@ -190,6 +198,7 @@ export interface FileRoutesById {
   '/_authenticated/seller': typeof AuthenticatedSellerRoute
   '/_authenticated/wallet': typeof AuthenticatedWalletRouteWithChildren
   '/admin/audit-logs': typeof AdminAuditLogsRoute
+  '/admin/banners': typeof AdminBannersRoute
   '/admin/products': typeof AdminProductsRoute
   '/marketplace/$category': typeof MarketplaceCategoryRoute
   '/marketplace/': typeof MarketplaceIndexRoute
@@ -213,6 +222,7 @@ export interface FileRouteTypes {
     | '/seller'
     | '/wallet'
     | '/admin/audit-logs'
+    | '/admin/banners'
     | '/admin/products'
     | '/marketplace/$category'
     | '/marketplace/'
@@ -234,6 +244,7 @@ export interface FileRouteTypes {
     | '/seller'
     | '/wallet'
     | '/admin/audit-logs'
+    | '/admin/banners'
     | '/admin/products'
     | '/marketplace/$category'
     | '/marketplace'
@@ -256,6 +267,7 @@ export interface FileRouteTypes {
     | '/_authenticated/seller'
     | '/_authenticated/wallet'
     | '/admin/audit-logs'
+    | '/admin/banners'
     | '/admin/products'
     | '/marketplace/$category'
     | '/marketplace/'
@@ -358,6 +370,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminProductsRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/banners': {
+      id: '/admin/banners'
+      path: '/banners'
+      fullPath: '/admin/banners'
+      preLoaderRoute: typeof AdminBannersRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/audit-logs': {
       id: '/admin/audit-logs'
       path: '/audit-logs'
@@ -457,11 +476,13 @@ const AuthenticatedRouteRouteWithChildren =
 
 interface AdminRouteChildren {
   AdminAuditLogsRoute: typeof AdminAuditLogsRoute
+  AdminBannersRoute: typeof AdminBannersRoute
   AdminProductsRoute: typeof AdminProductsRoute
 }
 
 const AdminRouteChildren: AdminRouteChildren = {
   AdminAuditLogsRoute: AdminAuditLogsRoute,
+  AdminBannersRoute: AdminBannersRoute,
   AdminProductsRoute: AdminProductsRoute,
 }
 
@@ -484,13 +505,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}

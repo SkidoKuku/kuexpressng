@@ -2,6 +2,7 @@ import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { zodValidator, fallback } from "@tanstack/zod-adapter";
 import { z } from "zod";
 import { AppShell } from "@/components/kx/AppShell";
+import { BannerCarousel } from "@/components/kx/BannerCarousel";
 import { formatNaira } from "@/lib/mock-data";
 import { Star, SlidersHorizontal, Loader2, Plus, ShoppingBasket, X } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -96,8 +97,13 @@ function Marketplace() {
           })}
         </div>
 
+        <div className="mt-4">
+          <BannerCarousel slot="shop_promo" aspectClass="aspect-[16/6]" />
+        </div>
+
         {isLoading ? (
           <div className="mt-10 text-center text-sm text-muted-foreground">Loading products…</div>
+
         ) : products.length === 0 ? (
           <div className="mt-10 text-center">
             <div className="text-base font-semibold">No products found</div>

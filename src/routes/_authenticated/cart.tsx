@@ -56,12 +56,13 @@ function CartPage() {
             )}
 
             {items.map((item) => {
-              const p = item.product;
+              const p = item.product as any;
               if (!p) return null;
+              const img = p.image_url ?? (Array.isArray(p.images) ? p.images[0] : null);
               return (
                 <div key={item.id} className="bg-card rounded-2xl p-4 shadow-card flex gap-3">
-                  <div className="h-20 w-20 rounded-xl bg-gradient-to-br from-muted to-secondary grid place-items-center text-3xl shrink-0">
-                    {p.emoji}
+                  <div className="h-20 w-20 rounded-xl bg-gradient-to-br from-muted to-secondary grid place-items-center text-3xl shrink-0 overflow-hidden">
+                    {img ? <img src={img} alt={p.name} className="h-full w-full object-cover" /> : p.emoji}
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="font-semibold text-sm">{p.name}</div>
