@@ -138,6 +138,10 @@ function Home() {
         </div>
       </Section>
 
+      <section className="mx-auto max-w-6xl px-4 mt-8 md:mt-12">
+        <BannerCarousel slot="home_promo" aspectClass="aspect-[16/6]" />
+      </section>
+
       {/* Featured Products */}
       <Section title="Featured products" link={{ to: "/marketplace", label: "Shop all" }}>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-4">
@@ -192,6 +196,10 @@ function Home() {
           })}
         </div>
       </Section>
+
+      <section className="mx-auto max-w-6xl px-4 mt-8 md:mt-12">
+        <BannerCarousel slot="home_partners" aspectClass="aspect-[16/5]" />
+      </section>
 
       {/* Top Vendors */}
       <Section title="Top vendors">

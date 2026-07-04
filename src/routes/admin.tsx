@@ -2,7 +2,7 @@ import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { AppShell } from "@/components/kx/AppShell";
 import { formatNaira } from "@/lib/mock-data";
 import {
-  Users, Store, ShoppingBag, DollarSign, TrendingUp, AlertCircle, Package, ScrollText,
+  Users, Store, ShoppingBag, DollarSign, TrendingUp, AlertCircle, Package, ScrollText, Image as ImageIcon,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -89,6 +89,11 @@ function AdminPage() {
             <div className="h-10 w-10 rounded-xl bg-primary-soft text-primary grid place-items-center"><ScrollText size={18} /></div>
             <div className="mt-3 font-semibold">Audit Logs</div>
             <div className="text-xs text-muted-foreground">Monitor product changes, wallet activity and orders.</div>
+          </Link>
+          <Link to="/admin/banners" className="bg-card rounded-2xl p-4 shadow-card hover:shadow-elevated transition-shadow">
+            <div className="h-10 w-10 rounded-xl bg-primary-soft text-primary grid place-items-center"><ImageIcon size={18} /></div>
+            <div className="mt-3 font-semibold">Promo Banners</div>
+            <div className="text-xs text-muted-foreground">Upload home & shop carousel images.</div>
           </Link>
         </div>
 
