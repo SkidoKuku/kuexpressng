@@ -174,12 +174,14 @@ function SellerPage() {
           </div>
         </div>
 
+        <PendingEarnings />
+
         <WithdrawalHistory />
 
         <div className="mt-6 bg-accent-soft text-accent-foreground rounded-2xl p-4 flex items-start gap-3 shadow-card">
           <AlertCircle size={18} />
           <div className="text-xs">
-            Payouts are credited automatically to your KuExpress wallet the moment a customer's payment clears. Withdraw to your bank anytime — KuExpress keeps a flat <strong>5%</strong> platform fee per item, nothing else.
+            Sale earnings sit in a <strong>7-day hold</strong> to cover buyer refund windows, then release automatically into your KuExpress wallet. You can also release any payout early. KuExpress keeps a flat <strong>5%</strong> platform fee per item — nothing else.
           </div>
         </div>
       </div>
