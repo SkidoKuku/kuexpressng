@@ -618,3 +618,141 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
     </div>
   );
 }
+
+function PendingEarnings() {
+  const qc = useQueryClient();
+  const { user } = useAuth();
+  const fetchFn = useServerFn(listMyPendingPayouts);
+  const releaseOne = useServerFn(releaseMyPendingPayout);
+  const releaseAll = useServerFn(releaseAllReleasable);
+
+  const { data, isLoading } = useQuery({
+    queryKey: ["pending-payouts"],
+    queryFn: () => fetchFn(),
+  });
+
+  useEffect(() => {
+    if (!user) return;
+    const channel = supabase
+      .channel(`pending-${user.id}`)
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "pending_payouts", filter: `seller_id=eq.${user.id}` },
+        () => {
+          qc.invalidateQueries({ queryKey: ["pending-payouts"] });
+          qc.invalidateQueries({ queryKey: ["wallet-summary"] });
+          qc.invalidateQueries({ queryKey: ["seller-stats"] });
+        },
+      )
+      .subscribe();
+    return () => { supabase.removeChannel(channel); };
+  }, [user, qc]);
+
+  const releaseMut = useMutation({
+    mutationFn: (id: string) => releaseOne({ data: { id } }),
+    onSuccess: () => {
+      toast.success("Payout released to your wallet");
+      qc.invalidateQueries({ queryKey: ["pending-payouts"] });
+      qc.invalidateQueries({ queryKey: ["wallet-summary"] });
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const releaseAllMut = useMutation({
+    mutationFn: () => releaseAll(),
+    onSuccess: (r: any) => {
+      toast.success(`${r?.released ?? 0} payout(s) released to your wallet`);
+      qc.invalidateQueries({ queryKey: ["pending-payouts"] });
+      qc.invalidateQueries({ queryKey: ["wallet-summary"] });
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const rows = data?.rows ?? [];
+  const holding = rows.filter((r: any) => r.status === "holding");
+  const recentlyReleased = rows.filter((r: any) => r.status === "released").slice(0, 5);
+
+  return (
+    <div className="mt-6 bg-card rounded-2xl shadow-card overflow-hidden">
+      <div className="p-5 border-b border-border flex items-center justify-between gap-2 flex-wrap">
+        <div>
+          <h2 className="font-semibold flex items-center gap-2"><Hourglass size={16} /> Pending earnings</h2>
+          <p className="text-xs text-muted-foreground mt-0.5">Sale payouts held for 7 days before auto-release to your wallet.</p>
+        </div>
+        <div className="flex items-center gap-3 text-right">
+          <div>
+            <div className="text-[10px] text-muted-foreground uppercase tracking-wide">On hold</div>
+            <div className="font-bold">{formatNaira((data?.pending_kobo ?? 0) / 100)}</div>
+          </div>
+          {(data?.releasable_kobo ?? 0) > 0 && (
+            <button
+              onClick={() => releaseAllMut.mutate()}
+              disabled={releaseAllMut.isPending}
+              className="rounded-full bg-primary text-primary-foreground px-4 py-2 text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-60"
+            >
+              {releaseAllMut.isPending ? <Loader2 size={12} className="animate-spin" /> : <Zap size={12} />}
+              Release {formatNaira((data?.releasable_kobo ?? 0) / 100)} now
+            </button>
+          )}
+        </div>
+      </div>
+
+      {isLoading ? (
+        <div className="p-6 text-center text-xs text-muted-foreground"><Loader2 size={14} className="animate-spin inline mr-1" /> Loading…</div>
+      ) : holding.length === 0 && recentlyReleased.length === 0 ? (
+        <div className="p-8 text-center text-sm text-muted-foreground">
+          No pending earnings. New sale payouts will appear here.
+        </div>
+      ) : (
+        <div className="divide-y divide-border">
+          {holding.map((p: any) => {
+            const due = new Date(p.hold_until);
+            const now = new Date();
+            const ms = due.getTime() - now.getTime();
+            const days = Math.max(0, Math.ceil(ms / (1000 * 60 * 60 * 24)));
+            const readyNow = ms <= 0;
+            return (
+              <div key={p.id} className="p-4 flex items-center gap-3 flex-wrap">
+                <div className="h-9 w-9 rounded-lg bg-primary-soft text-primary grid place-items-center">
+                  <Hourglass size={14} />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="text-sm font-medium truncate">
+                    Order {p.orders?.order_code ?? p.order_id.slice(0, 8)}
+                  </div>
+                  <div className="text-[11px] text-muted-foreground">
+                    {readyNow ? "Ready to release" : `Auto-releases in ${days} day${days === 1 ? "" : "s"} · ${due.toLocaleDateString()}`}
+                  </div>
+                </div>
+                <div className="text-sm font-semibold text-success">+{formatNaira(Number(p.net_kobo) / 100)}</div>
+                <button
+                  onClick={() => releaseMut.mutate(p.id)}
+                  disabled={releaseMut.isPending}
+                  className="rounded-full border border-primary text-primary px-3 py-1.5 text-xs font-semibold inline-flex items-center gap-1 disabled:opacity-60"
+                >
+                  <Zap size={12} /> Release now
+                </button>
+              </div>
+            );
+          })}
+          {recentlyReleased.length > 0 && (
+            <div className="p-4 bg-muted/30">
+              <div className="text-[10px] uppercase tracking-wide text-muted-foreground mb-2">Recently released</div>
+              <div className="space-y-1.5">
+                {recentlyReleased.map((p: any) => (
+                  <div key={p.id} className="flex items-center justify-between text-xs">
+                    <span className="inline-flex items-center gap-1.5">
+                      <CheckCircle2 size={12} className="text-success" />
+                      Order {p.orders?.order_code ?? p.order_id.slice(0, 8)} · {p.released_at ? new Date(p.released_at).toLocaleDateString() : ""}
+                    </span>
+                    <span className="font-medium text-success">+{formatNaira(Number(p.net_kobo) / 100)}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
