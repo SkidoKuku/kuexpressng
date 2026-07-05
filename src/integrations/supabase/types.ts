@@ -406,6 +406,89 @@ export type Database = {
           },
         ]
       }
+      pending_payouts: {
+        Row: {
+          created_at: string
+          fee_kobo: number
+          gross_kobo: number
+          hold_until: string
+          id: string
+          net_kobo: number
+          order_id: string
+          order_item_id: string | null
+          released_at: string | null
+          released_reason: string | null
+          released_tx_id: string | null
+          seller_id: string
+          status: string
+          updated_at: string
+          vendor_id: string
+        }
+        Insert: {
+          created_at?: string
+          fee_kobo: number
+          gross_kobo: number
+          hold_until: string
+          id?: string
+          net_kobo: number
+          order_id: string
+          order_item_id?: string | null
+          released_at?: string | null
+          released_reason?: string | null
+          released_tx_id?: string | null
+          seller_id: string
+          status?: string
+          updated_at?: string
+          vendor_id: string
+        }
+        Update: {
+          created_at?: string
+          fee_kobo?: number
+          gross_kobo?: number
+          hold_until?: string
+          id?: string
+          net_kobo?: number
+          order_id?: string
+          order_item_id?: string | null
+          released_at?: string | null
+          released_reason?: string | null
+          released_tx_id?: string | null
+          seller_id?: string
+          status?: string
+          updated_at?: string
+          vendor_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pending_payouts_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pending_payouts_order_item_id_fkey"
+            columns: ["order_item_id"]
+            isOneToOne: false
+            referencedRelation: "order_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pending_payouts_released_tx_id_fkey"
+            columns: ["released_tx_id"]
+            isOneToOne: false
+            referencedRelation: "wallet_transactions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pending_payouts_vendor_id_fkey"
+            columns: ["vendor_id"]
+            isOneToOne: false
+            referencedRelation: "vendors"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       products: {
         Row: {
           category_slug: string
@@ -734,6 +817,14 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      get_seller_pending_totals: {
+        Args: { _seller_id: string }
+        Returns: {
+          pending_count: number
+          pending_kobo: number
+          releasable_kobo: number
+        }[]
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -774,6 +865,33 @@ export type Database = {
         SetofOptions: {
           from: "*"
           to: "orders"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      release_due_pending_payouts: { Args: never; Returns: number }
+      release_pending_payout: {
+        Args: { _payout_id: string; _reason?: string }
+        Returns: {
+          created_at: string
+          fee_kobo: number
+          gross_kobo: number
+          hold_until: string
+          id: string
+          net_kobo: number
+          order_id: string
+          order_item_id: string | null
+          released_at: string | null
+          released_reason: string | null
+          released_tx_id: string | null
+          seller_id: string
+          status: string
+          updated_at: string
+          vendor_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "pending_payouts"
           isOneToOne: true
           isSetofReturn: false
         }
