@@ -112,7 +112,7 @@ function SellerPage() {
 
         <div className="mt-5 grid grid-cols-2 md:grid-cols-4 gap-3">
           <KPI icon={TrendingUp} label="Gross sales" value={formatNaira(gross)} />
-          <KPI icon={Wallet} label="My payout (net)" value={formatNaira(payout)} hint="Already in your wallet" />
+          <KPI icon={Wallet} label="My payout (net)" value={formatNaira(payout)} hint="Released to wallet after 7-day hold" />
           <KPI icon={Receipt} label="Platform fee (5%)" value={formatNaira(fee)} />
           <KPI icon={Package} label="Orders" value={String(stats?.totals.orders ?? 0)} hint={`${stats?.totals.items_sold ?? 0} items sold`} />
         </div>
