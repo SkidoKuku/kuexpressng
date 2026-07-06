@@ -817,6 +817,8 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      admin_daily_series: { Args: { _days?: number }; Returns: Json }
+      admin_dashboard_kpis: { Args: never; Returns: Json }
       get_seller_pending_totals: {
         Args: { _seller_id: string }
         Returns: {
