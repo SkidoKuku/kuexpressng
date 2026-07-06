@@ -137,7 +137,8 @@ export const adminToggleVendor = createServerFn({ method: "POST" })
   .handler(async ({ context, data }) => {
     await assertAdmin(context);
     const admin = await getAdmin();
-    const { error } = await admin.from("vendors").update({ [data.field]: data.value }).eq("id", data.id);
+    const payload: any = { [data.field]: data.value };
+    const { error } = await admin.from("vendors").update(payload).eq("id", data.id);
     if (error) throw new Error(error.message);
     return { ok: true };
   });
@@ -210,7 +211,7 @@ export const adminListTransactions = createServerFn({ method: "POST" })
       .order("created_at", { ascending: false })
       .limit(data.limit);
     if (data.type) q = q.eq("type", data.type);
-    if (data.category) q = q.eq("category", data.category);
+    if (data.category) q = q.eq("category", data.category as any);
     if (data.search) q = q.or(`title.ilike.%${data.search}%,description.ilike.%${data.search}%,reference.ilike.%${data.search}%`);
     const { data: rows, error } = await q;
     if (error) throw new Error(error.message);
