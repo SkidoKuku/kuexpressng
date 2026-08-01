@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { listBanners, type BannerSlot } from "@/lib/banners.functions";
 
 type Props = {
@@ -16,53 +17,106 @@ export function BannerCarousel({ slot, aspectClass = "aspect-[16/6]", intervalMs
     queryFn: () => fetchFn({ data: { slot } }),
   });
   const [index, setIndex] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const touchStartX = useRef<number | null>(null);
+  const resumeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const count = banners.length;
 
   useEffect(() => {
-    if (banners.length <= 1) return;
-    const t = setInterval(() => setIndex((i) => (i + 1) % banners.length), intervalMs);
+    if (count <= 1 || paused) return;
+    const t = setInterval(() => setIndex((i) => (i + 1) % count), intervalMs);
     return () => clearInterval(t);
-  }, [banners.length, intervalMs]);
+  }, [count, intervalMs, paused]);
 
-  useEffect(() => { if (index >= banners.length) setIndex(0); }, [banners.length, index]);
+  useEffect(() => { if (index >= count) setIndex(0); }, [count, index]);
+  useEffect(() => () => { if (resumeTimer.current) clearTimeout(resumeTimer.current); }, []);
 
-  if (banners.length === 0) return null;
+  /** Pause autoplay while the user is interacting, then resume shortly after. */
+  function interact(next: number) {
+    setIndex(((next % count) + count) % count);
+    setPaused(true);
+    if (resumeTimer.current) clearTimeout(resumeTimer.current);
+    resumeTimer.current = setTimeout(() => setPaused(false), 6000);
+  }
+
+  if (count === 0) return null;
 
   return (
-    <div className={`relative w-full ${aspectClass} rounded-3xl overflow-hidden shadow-card bg-muted`}>
-      {banners.map((b, i) => {
-        const img = (
-          <img
-            src={b.image_url}
-            alt=""
-            className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-700 ${i === index ? "opacity-100" : "opacity-0"}`}
-            loading={i === 0 ? "eager" : "lazy"}
-          />
-        );
-        return b.link_url ? (
-          <a
-            key={b.id}
-            href={b.link_url}
-            className="absolute inset-0"
-            aria-hidden={i !== index}
-            tabIndex={i === index ? 0 : -1}
-          >
-            {img}
-          </a>
-        ) : (
-          <div key={b.id} aria-hidden={i !== index}>{img}</div>
-        );
-      })}
-      {banners.length > 1 && (
-        <div className="absolute bottom-2 left-0 right-0 flex justify-center gap-1.5 z-10">
-          {banners.map((_, i) => (
-            <button
-              key={i}
-              aria-label={`Go to banner ${i + 1}`}
-              onClick={() => setIndex(i)}
-              className={`h-1.5 rounded-full transition-all ${i === index ? "w-6 bg-white" : "w-1.5 bg-white/50"}`}
+    <div
+      className={`group relative w-full ${aspectClass} max-h-[420px] overflow-hidden rounded-3xl shadow-card bg-muted select-none`}
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+      onTouchStart={(e) => { touchStartX.current = e.touches[0].clientX; setPaused(true); }}
+      onTouchEnd={(e) => {
+        const start = touchStartX.current;
+        touchStartX.current = null;
+        if (start === null) return setPaused(false);
+        const dx = e.changedTouches[0].clientX - start;
+        if (Math.abs(dx) > 40) interact(index + (dx < 0 ? 1 : -1));
+        else setPaused(false);
+      }}
+      role="region"
+      aria-label="Promotional banners"
+    >
+      {/* Sliding track keeps every slide the same fixed frame, no stretching */}
+      <div
+        className="absolute inset-0 flex transition-transform duration-500 ease-out"
+        style={{ transform: `translateX(-${index * 100}%)` }}
+      >
+        {banners.map((b, i) => {
+          const img = (
+            <img
+              src={b.image_url}
+              alt=""
+              className="h-full w-full object-cover"
+              draggable={false}
+              loading={i === 0 ? "eager" : "lazy"}
+              decoding="async"
             />
-          ))}
-        </div>
+          );
+          return (
+            <div key={b.id} className="relative h-full w-full shrink-0 grow-0 basis-full overflow-hidden">
+              {b.link_url ? (
+                <a href={b.link_url} className="block h-full w-full" tabIndex={i === index ? 0 : -1}>
+                  {img}
+                </a>
+              ) : img}
+            </div>
+          );
+        })}
+      </div>
+
+      {count > 1 && (
+        <>
+          <button
+            type="button"
+            aria-label="Previous banner"
+            onClick={() => interact(index - 1)}
+            className="absolute left-2 top-1/2 -translate-y-1/2 z-10 h-9 w-9 grid place-items-center rounded-full bg-black/35 text-white backdrop-blur-sm transition-opacity opacity-0 group-hover:opacity-100 focus-visible:opacity-100 md:opacity-70"
+          >
+            <ChevronLeft size={18} />
+          </button>
+          <button
+            type="button"
+            aria-label="Next banner"
+            onClick={() => interact(index + 1)}
+            className="absolute right-2 top-1/2 -translate-y-1/2 z-10 h-9 w-9 grid place-items-center rounded-full bg-black/35 text-white backdrop-blur-sm transition-opacity opacity-0 group-hover:opacity-100 focus-visible:opacity-100 md:opacity-70"
+          >
+            <ChevronRight size={18} />
+          </button>
+          <div className="absolute bottom-2 left-0 right-0 flex justify-center gap-1.5 z-10">
+            {banners.map((_, i) => (
+              <button
+                key={i}
+                type="button"
+                aria-label={`Go to banner ${i + 1}`}
+                aria-current={i === index}
+                onClick={() => interact(i)}
+                className={`h-1.5 rounded-full transition-all ${i === index ? "w-6 bg-white" : "w-1.5 bg-white/50"}`}
+              />
+            ))}
+          </div>
+        </>
       )}
     </div>
   );
