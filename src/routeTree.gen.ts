@@ -18,6 +18,7 @@ import { Route as AdminRouteImport } from './routes/admin'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as MarketplaceIndexRouteImport } from './routes/marketplace.index'
+import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as MarketplaceCategoryRouteImport } from './routes/marketplace.$category'
 import { Route as AdminWalletsRouteImport } from './routes/admin.wallets'
 import { Route as AdminUsersRouteImport } from './routes/admin.users'
@@ -79,6 +80,11 @@ const MarketplaceIndexRoute = MarketplaceIndexRouteImport.update({
   id: '/marketplace/',
   path: '/marketplace/',
   getParentRoute: () => rootRouteImport,
+} as any)
+const AdminIndexRoute = AdminIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AdminRoute,
 } as any)
 const MarketplaceCategoryRoute = MarketplaceCategoryRouteImport.update({
   id: '/marketplace/$category',
@@ -190,6 +196,7 @@ export interface FileRoutesByFullPath {
   '/admin/users': typeof AdminUsersRoute
   '/admin/wallets': typeof AdminWalletsRoute
   '/marketplace/$category': typeof MarketplaceCategoryRoute
+  '/admin/': typeof AdminIndexRoute
   '/marketplace/': typeof MarketplaceIndexRoute
   '/wallet/paystack-callback': typeof AuthenticatedWalletPaystackCallbackRoute
   '/marketplace/product/$slug': typeof MarketplaceProductSlugRoute
@@ -197,7 +204,6 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/admin': typeof AdminRouteWithChildren
   '/auth': typeof AuthRoute
   '/bills': typeof BillsRoute
   '/profile': typeof ProfileRoute
@@ -217,6 +223,7 @@ export interface FileRoutesByTo {
   '/admin/users': typeof AdminUsersRoute
   '/admin/wallets': typeof AdminWalletsRoute
   '/marketplace/$category': typeof MarketplaceCategoryRoute
+  '/admin': typeof AdminIndexRoute
   '/marketplace': typeof MarketplaceIndexRoute
   '/wallet/paystack-callback': typeof AuthenticatedWalletPaystackCallbackRoute
   '/marketplace/product/$slug': typeof MarketplaceProductSlugRoute
@@ -246,6 +253,7 @@ export interface FileRoutesById {
   '/admin/users': typeof AdminUsersRoute
   '/admin/wallets': typeof AdminWalletsRoute
   '/marketplace/$category': typeof MarketplaceCategoryRoute
+  '/admin/': typeof AdminIndexRoute
   '/marketplace/': typeof MarketplaceIndexRoute
   '/_authenticated/wallet/paystack-callback': typeof AuthenticatedWalletPaystackCallbackRoute
   '/marketplace/product/$slug': typeof MarketplaceProductSlugRoute
@@ -275,6 +283,7 @@ export interface FileRouteTypes {
     | '/admin/users'
     | '/admin/wallets'
     | '/marketplace/$category'
+    | '/admin/'
     | '/marketplace/'
     | '/wallet/paystack-callback'
     | '/marketplace/product/$slug'
@@ -282,7 +291,6 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
-    | '/admin'
     | '/auth'
     | '/bills'
     | '/profile'
@@ -302,6 +310,7 @@ export interface FileRouteTypes {
     | '/admin/users'
     | '/admin/wallets'
     | '/marketplace/$category'
+    | '/admin'
     | '/marketplace'
     | '/wallet/paystack-callback'
     | '/marketplace/product/$slug'
@@ -330,6 +339,7 @@ export interface FileRouteTypes {
     | '/admin/users'
     | '/admin/wallets'
     | '/marketplace/$category'
+    | '/admin/'
     | '/marketplace/'
     | '/_authenticated/wallet/paystack-callback'
     | '/marketplace/product/$slug'
@@ -415,6 +425,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/marketplace/'
       preLoaderRoute: typeof MarketplaceIndexRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/admin/': {
+      id: '/admin/'
+      path: '/'
+      fullPath: '/admin/'
+      preLoaderRoute: typeof AdminIndexRouteImport
+      parentRoute: typeof AdminRoute
     }
     '/marketplace/$category': {
       id: '/marketplace/$category'
@@ -578,6 +595,7 @@ interface AdminRouteChildren {
   AdminTransactionsRoute: typeof AdminTransactionsRoute
   AdminUsersRoute: typeof AdminUsersRoute
   AdminWalletsRoute: typeof AdminWalletsRoute
+  AdminIndexRoute: typeof AdminIndexRoute
 }
 
 const AdminRouteChildren: AdminRouteChildren = {
@@ -589,6 +607,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminTransactionsRoute: AdminTransactionsRoute,
   AdminUsersRoute: AdminUsersRoute,
   AdminWalletsRoute: AdminWalletsRoute,
+  AdminIndexRoute: AdminIndexRoute,
 }
 
 const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)
