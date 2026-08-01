@@ -11,6 +11,8 @@ import { useServerFn } from "@tanstack/react-start";
 import { listCategories, listProducts, listVendors } from "@/lib/marketplace.functions";
 import { categoryIcons, serviceIcons, iconForProduct } from "@/lib/icon-maps";
 import { services, reviews, formatNaira } from "@/lib/mock-data";
+import { useSiteSettings } from "@/hooks/use-site-settings";
+
 
 export const Route = createFileRoute("/")({
   head: () => ({
