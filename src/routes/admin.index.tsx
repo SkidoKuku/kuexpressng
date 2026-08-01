@@ -68,7 +68,8 @@ function AdminPage() {
           <NavCard to="/admin/products" icon={Package} title="Official products" desc="KuExpress store CRUD" />
           <NavCard to="/admin/banners" icon={ImageIcon} title="Promo banners" desc="Home & shop carousels" />
           <NavCard to="/admin/audit-logs" icon={ScrollText} title="Audit logs" desc="Every admin & system event" />
-          <NavCard to="/admin" icon={ClipboardList} title="More modules" desc="Coupons, notifications, settings — coming next phase" muted />
+          <NavCard to="/admin/website-settings" icon={Settings} title="Website settings" desc="Logo, hero banner, contact, socials" />
+
         </div>
       </div>
     </AppShell>
