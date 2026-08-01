@@ -20,6 +20,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as MarketplaceIndexRouteImport } from './routes/marketplace.index'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as MarketplaceCategoryRouteImport } from './routes/marketplace.$category'
+import { Route as AdminWebsiteSettingsRouteImport } from './routes/admin.website-settings'
 import { Route as AdminWalletsRouteImport } from './routes/admin.wallets'
 import { Route as AdminUsersRouteImport } from './routes/admin.users'
 import { Route as AdminTransactionsRouteImport } from './routes/admin.transactions'
@@ -90,6 +91,11 @@ const MarketplaceCategoryRoute = MarketplaceCategoryRouteImport.update({
   id: '/marketplace/$category',
   path: '/marketplace/$category',
   getParentRoute: () => rootRouteImport,
+} as any)
+const AdminWebsiteSettingsRoute = AdminWebsiteSettingsRouteImport.update({
+  id: '/website-settings',
+  path: '/website-settings',
+  getParentRoute: () => AdminRoute,
 } as any)
 const AdminWalletsRoute = AdminWalletsRouteImport.update({
   id: '/wallets',
@@ -195,6 +201,7 @@ export interface FileRoutesByFullPath {
   '/admin/transactions': typeof AdminTransactionsRoute
   '/admin/users': typeof AdminUsersRoute
   '/admin/wallets': typeof AdminWalletsRoute
+  '/admin/website-settings': typeof AdminWebsiteSettingsRoute
   '/marketplace/$category': typeof MarketplaceCategoryRoute
   '/admin/': typeof AdminIndexRoute
   '/marketplace/': typeof MarketplaceIndexRoute
@@ -222,6 +229,7 @@ export interface FileRoutesByTo {
   '/admin/transactions': typeof AdminTransactionsRoute
   '/admin/users': typeof AdminUsersRoute
   '/admin/wallets': typeof AdminWalletsRoute
+  '/admin/website-settings': typeof AdminWebsiteSettingsRoute
   '/marketplace/$category': typeof MarketplaceCategoryRoute
   '/admin': typeof AdminIndexRoute
   '/marketplace': typeof MarketplaceIndexRoute
@@ -252,6 +260,7 @@ export interface FileRoutesById {
   '/admin/transactions': typeof AdminTransactionsRoute
   '/admin/users': typeof AdminUsersRoute
   '/admin/wallets': typeof AdminWalletsRoute
+  '/admin/website-settings': typeof AdminWebsiteSettingsRoute
   '/marketplace/$category': typeof MarketplaceCategoryRoute
   '/admin/': typeof AdminIndexRoute
   '/marketplace/': typeof MarketplaceIndexRoute
@@ -282,6 +291,7 @@ export interface FileRouteTypes {
     | '/admin/transactions'
     | '/admin/users'
     | '/admin/wallets'
+    | '/admin/website-settings'
     | '/marketplace/$category'
     | '/admin/'
     | '/marketplace/'
@@ -309,6 +319,7 @@ export interface FileRouteTypes {
     | '/admin/transactions'
     | '/admin/users'
     | '/admin/wallets'
+    | '/admin/website-settings'
     | '/marketplace/$category'
     | '/admin'
     | '/marketplace'
@@ -338,6 +349,7 @@ export interface FileRouteTypes {
     | '/admin/transactions'
     | '/admin/users'
     | '/admin/wallets'
+    | '/admin/website-settings'
     | '/marketplace/$category'
     | '/admin/'
     | '/marketplace/'
@@ -439,6 +451,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/marketplace/$category'
       preLoaderRoute: typeof MarketplaceCategoryRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/admin/website-settings': {
+      id: '/admin/website-settings'
+      path: '/website-settings'
+      fullPath: '/admin/website-settings'
+      preLoaderRoute: typeof AdminWebsiteSettingsRouteImport
+      parentRoute: typeof AdminRoute
     }
     '/admin/wallets': {
       id: '/admin/wallets'
@@ -595,6 +614,7 @@ interface AdminRouteChildren {
   AdminTransactionsRoute: typeof AdminTransactionsRoute
   AdminUsersRoute: typeof AdminUsersRoute
   AdminWalletsRoute: typeof AdminWalletsRoute
+  AdminWebsiteSettingsRoute: typeof AdminWebsiteSettingsRoute
   AdminIndexRoute: typeof AdminIndexRoute
 }
 
@@ -607,6 +627,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminTransactionsRoute: AdminTransactionsRoute,
   AdminUsersRoute: AdminUsersRoute,
   AdminWalletsRoute: AdminWalletsRoute,
+  AdminWebsiteSettingsRoute: AdminWebsiteSettingsRoute,
   AdminIndexRoute: AdminIndexRoute,
 }
 
@@ -629,13 +650,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}

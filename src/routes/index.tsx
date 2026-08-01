@@ -11,6 +11,8 @@ import { useServerFn } from "@tanstack/react-start";
 import { listCategories, listProducts, listVendors } from "@/lib/marketplace.functions";
 import { categoryIcons, serviceIcons, iconForProduct } from "@/lib/icon-maps";
 import { services, reviews, formatNaira } from "@/lib/mock-data";
+import { useSiteSettings } from "@/hooks/use-site-settings";
+
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -43,10 +45,16 @@ function Home() {
   const fetchCategories = useServerFn(listCategories);
   const fetchProducts = useServerFn(listProducts);
   const fetchVendors = useServerFn(listVendors);
+  const { settings } = useSiteSettings();
+
+  const heroUrl = settings.homepage.hero_banner_url || bannerAsset.url;
+  const heroLink = settings.homepage.hero_banner_link || null;
+  const heroAlt = `${settings.general.website_name || "KuExpress"} — ${settings.general.website_description}`;
 
   const { data: categories = [] } = useQuery({ queryKey: ["categories"], queryFn: () => fetchCategories() });
   const { data: products = [] } = useQuery({ queryKey: ["products", "home"], queryFn: () => fetchProducts({ data: { limit: 8 } }) });
   const { data: vendors = [] } = useQuery({ queryKey: ["vendors"], queryFn: () => fetchVendors() });
+
 
   return (
     <AppShell>
@@ -74,16 +82,17 @@ function Home() {
             </button>
           </div>
 
-          {/* Feature banner */}
+          {/* Hero banner — managed in Admin → Website Settings */}
           <div className="mt-6 rounded-3xl overflow-hidden shadow-elevated bg-white">
-            <img
-              src={bannerAsset.url}
-              alt="KuExpress — Everything. Delivered. Simplified. One app for shop, fast delivery, airtime & data, bill payments, and TV & more."
-              className="w-full h-auto block"
-              loading="eager"
-              decoding="async"
-            />
+            {heroLink ? (
+              <a href={heroLink} className="block">
+                <img src={heroUrl} alt={heroAlt} className="w-full h-auto block" loading="eager" decoding="async" />
+              </a>
+            ) : (
+              <img src={heroUrl} alt={heroAlt} className="w-full h-auto block" loading="eager" decoding="async" />
+            )}
           </div>
+
 
           {/* Promo banners */}
           <div className="mt-6 grid grid-cols-1 md:grid-cols-3 gap-3">
@@ -272,23 +281,57 @@ function Section({ title, link, children }: { title: string; link?: { to: string
 }
 
 function Footer() {
+  const { settings } = useSiteSettings();
+  const { contact, social, general } = settings;
+  const name = general.website_name || contact.business_name || "KuExpress";
+  const socials: { label: string; href: string }[] = [
+    { label: "Facebook", href: social.facebook },
+    { label: "Instagram", href: social.instagram },
+    { label: "X", href: social.x },
+    { label: "TikTok", href: social.tiktok },
+    { label: "LinkedIn", href: social.linkedin },
+    { label: "YouTube", href: social.youtube },
+    { label: "WhatsApp", href: social.whatsapp },
+  ].filter((s) => !!s.href);
+
   return (
     <footer className="mt-10 border-t border-border bg-card">
       <div className="mx-auto max-w-6xl px-4 py-10 grid md:grid-cols-4 gap-8 text-sm">
         <div>
-          <div className="font-bold text-base mb-2">KuExpress</div>
-          <p className="text-muted-foreground text-xs">Nigeria's premium super app for shopping, bills and services.</p>
+          <div className="font-bold text-base mb-2">{name}</div>
+          <p className="text-muted-foreground text-xs">{general.website_description}</p>
+          {socials.length > 0 && (
+            <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-xs">
+              {socials.map((s) => (
+                <a key={s.label} href={s.href} target="_blank" rel="noreferrer" className="text-primary hover:underline">
+                  {s.label}
+                </a>
+              ))}
+            </div>
+          )}
         </div>
         <FooterCol title="Shop" items={["Marketplace", "Categories", "Vendors", "Deals"]} />
         <FooterCol title="Pay" items={["Airtime", "Data", "Electricity", "Cable TV"]} />
-        <FooterCol title="Company" items={["About", "Sellers", "Referral", "Contact"]} />
+        <div>
+          <div className="font-semibold mb-2">Contact</div>
+          <ul className="space-y-1.5 text-muted-foreground text-xs">
+            {contact.support_email && <li><a href={`mailto:${contact.support_email}`} className="hover:underline">{contact.support_email}</a></li>}
+            {contact.phone && <li><a href={`tel:${contact.phone}`} className="hover:underline">{contact.phone}</a></li>}
+            {contact.address && <li>{contact.address}</li>}
+            {!contact.support_email && !contact.phone && !contact.address && <li>Contact details coming soon</li>}
+          </ul>
+        </div>
       </div>
+      {general.footer_text && (
+        <div className="mx-auto max-w-6xl px-4 pb-6 text-xs text-muted-foreground">{general.footer_text}</div>
+      )}
       <div className="border-t border-border py-4 text-center text-xs text-muted-foreground">
-        © {new Date().getFullYear()} KuExpress. All rights reserved.
+        {general.copyright_text || `© ${new Date().getFullYear()} ${name}. All rights reserved.`}
       </div>
     </footer>
   );
 }
+
 
 function FooterCol({ title, items }: { title: string; items: string[] }) {
   return (
