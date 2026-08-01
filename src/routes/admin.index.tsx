@@ -6,7 +6,8 @@ import { useServerFn } from "@tanstack/react-start";
 import { adminGetKpis, adminGetDailySeries } from "@/lib/admin-panel.functions";
 import {
   Users, Store, ShoppingBag, DollarSign, TrendingUp, Package, ScrollText, Image as ImageIcon,
-  Wallet, ArrowLeftRight, UserCog, ClipboardList,
+  Wallet, ArrowLeftRight, UserCog, ClipboardList, Settings,
+
 } from "lucide-react";
 
 export const Route = createFileRoute("/admin/")({
