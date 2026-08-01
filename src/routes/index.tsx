@@ -43,10 +43,16 @@ function Home() {
   const fetchCategories = useServerFn(listCategories);
   const fetchProducts = useServerFn(listProducts);
   const fetchVendors = useServerFn(listVendors);
+  const { settings } = useSiteSettings();
+
+  const heroUrl = settings.homepage.hero_banner_url || bannerAsset.url;
+  const heroLink = settings.homepage.hero_banner_link || null;
+  const heroAlt = `${settings.general.website_name || "KuExpress"} — ${settings.general.website_description}`;
 
   const { data: categories = [] } = useQuery({ queryKey: ["categories"], queryFn: () => fetchCategories() });
   const { data: products = [] } = useQuery({ queryKey: ["products", "home"], queryFn: () => fetchProducts({ data: { limit: 8 } }) });
   const { data: vendors = [] } = useQuery({ queryKey: ["vendors"], queryFn: () => fetchVendors() });
+
 
   return (
     <AppShell>
