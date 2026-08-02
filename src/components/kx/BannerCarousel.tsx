@@ -18,7 +18,8 @@ export function BannerCarousel({ slot, aspectClass = "aspect-[16/6]", intervalMs
   });
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
-  const touchStartX = useRef<number | null>(null);
+  const dragStartX = useRef<number | null>(null);
+  const dragMoved = useRef(false);
   const resumeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const count = banners.length;
 
@@ -46,15 +47,20 @@ export function BannerCarousel({ slot, aspectClass = "aspect-[16/6]", intervalMs
       className={`group relative w-full ${aspectClass} max-h-[420px] overflow-hidden rounded-3xl shadow-card bg-muted select-none`}
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
-      onTouchStart={(e) => { touchStartX.current = e.touches[0].clientX; setPaused(true); }}
-      onTouchEnd={(e) => {
-        const start = touchStartX.current;
-        touchStartX.current = null;
+      onPointerDown={(e) => { dragStartX.current = e.clientX; dragMoved.current = false; setPaused(true); }}
+      onPointerMove={(e) => {
+        if (dragStartX.current !== null && Math.abs(e.clientX - dragStartX.current) > 8) dragMoved.current = true;
+      }}
+      onPointerUp={(e) => {
+        const start = dragStartX.current;
+        dragStartX.current = null;
         if (start === null) return setPaused(false);
-        const dx = e.changedTouches[0].clientX - start;
+        const dx = e.clientX - start;
         if (Math.abs(dx) > 40) interact(index + (dx < 0 ? 1 : -1));
         else setPaused(false);
       }}
+      onPointerCancel={() => { dragStartX.current = null; setPaused(false); }}
+      style={{ touchAction: "pan-y" }}
       role="region"
       aria-label="Promotional banners"
     >
@@ -77,7 +83,12 @@ export function BannerCarousel({ slot, aspectClass = "aspect-[16/6]", intervalMs
           return (
             <div key={b.id} className="relative h-full w-full shrink-0 grow-0 basis-full overflow-hidden">
               {b.link_url ? (
-                <a href={b.link_url} className="block h-full w-full" tabIndex={i === index ? 0 : -1}>
+                <a
+                  href={b.link_url}
+                  className="block h-full w-full"
+                  tabIndex={i === index ? 0 : -1}
+                  onClick={(e) => { if (dragMoved.current) e.preventDefault(); }}
+                >
                   {img}
                 </a>
               ) : img}

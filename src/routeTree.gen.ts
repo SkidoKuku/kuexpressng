@@ -27,7 +27,6 @@ import { Route as AdminTransactionsRouteImport } from './routes/admin.transactio
 import { Route as AdminSellersRouteImport } from './routes/admin.sellers'
 import { Route as AdminProductsRouteImport } from './routes/admin.products'
 import { Route as AdminOrdersRouteImport } from './routes/admin.orders'
-import { Route as AdminBannersRouteImport } from './routes/admin.banners'
 import { Route as AdminAuditLogsRouteImport } from './routes/admin.audit-logs'
 import { Route as AuthenticatedWalletRouteImport } from './routes/_authenticated/wallet'
 import { Route as AuthenticatedSellerRouteImport } from './routes/_authenticated/seller'
@@ -127,11 +126,6 @@ const AdminOrdersRoute = AdminOrdersRouteImport.update({
   path: '/orders',
   getParentRoute: () => AdminRoute,
 } as any)
-const AdminBannersRoute = AdminBannersRouteImport.update({
-  id: '/banners',
-  path: '/banners',
-  getParentRoute: () => AdminRoute,
-} as any)
 const AdminAuditLogsRoute = AdminAuditLogsRouteImport.update({
   id: '/audit-logs',
   path: '/audit-logs',
@@ -194,7 +188,6 @@ export interface FileRoutesByFullPath {
   '/seller': typeof AuthenticatedSellerRoute
   '/wallet': typeof AuthenticatedWalletRouteWithChildren
   '/admin/audit-logs': typeof AdminAuditLogsRoute
-  '/admin/banners': typeof AdminBannersRoute
   '/admin/orders': typeof AdminOrdersRoute
   '/admin/products': typeof AdminProductsRoute
   '/admin/sellers': typeof AdminSellersRoute
@@ -222,7 +215,6 @@ export interface FileRoutesByTo {
   '/seller': typeof AuthenticatedSellerRoute
   '/wallet': typeof AuthenticatedWalletRouteWithChildren
   '/admin/audit-logs': typeof AdminAuditLogsRoute
-  '/admin/banners': typeof AdminBannersRoute
   '/admin/orders': typeof AdminOrdersRoute
   '/admin/products': typeof AdminProductsRoute
   '/admin/sellers': typeof AdminSellersRoute
@@ -253,7 +245,6 @@ export interface FileRoutesById {
   '/_authenticated/seller': typeof AuthenticatedSellerRoute
   '/_authenticated/wallet': typeof AuthenticatedWalletRouteWithChildren
   '/admin/audit-logs': typeof AdminAuditLogsRoute
-  '/admin/banners': typeof AdminBannersRoute
   '/admin/orders': typeof AdminOrdersRoute
   '/admin/products': typeof AdminProductsRoute
   '/admin/sellers': typeof AdminSellersRoute
@@ -284,7 +275,6 @@ export interface FileRouteTypes {
     | '/seller'
     | '/wallet'
     | '/admin/audit-logs'
-    | '/admin/banners'
     | '/admin/orders'
     | '/admin/products'
     | '/admin/sellers'
@@ -312,7 +302,6 @@ export interface FileRouteTypes {
     | '/seller'
     | '/wallet'
     | '/admin/audit-logs'
-    | '/admin/banners'
     | '/admin/orders'
     | '/admin/products'
     | '/admin/sellers'
@@ -342,7 +331,6 @@ export interface FileRouteTypes {
     | '/_authenticated/seller'
     | '/_authenticated/wallet'
     | '/admin/audit-logs'
-    | '/admin/banners'
     | '/admin/orders'
     | '/admin/products'
     | '/admin/sellers'
@@ -501,13 +489,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminOrdersRouteImport
       parentRoute: typeof AdminRoute
     }
-    '/admin/banners': {
-      id: '/admin/banners'
-      path: '/banners'
-      fullPath: '/admin/banners'
-      preLoaderRoute: typeof AdminBannersRouteImport
-      parentRoute: typeof AdminRoute
-    }
     '/admin/audit-logs': {
       id: '/admin/audit-logs'
       path: '/audit-logs'
@@ -607,7 +588,6 @@ const AuthenticatedRouteRouteWithChildren =
 
 interface AdminRouteChildren {
   AdminAuditLogsRoute: typeof AdminAuditLogsRoute
-  AdminBannersRoute: typeof AdminBannersRoute
   AdminOrdersRoute: typeof AdminOrdersRoute
   AdminProductsRoute: typeof AdminProductsRoute
   AdminSellersRoute: typeof AdminSellersRoute
@@ -620,7 +600,6 @@ interface AdminRouteChildren {
 
 const AdminRouteChildren: AdminRouteChildren = {
   AdminAuditLogsRoute: AdminAuditLogsRoute,
-  AdminBannersRoute: AdminBannersRoute,
   AdminOrdersRoute: AdminOrdersRoute,
   AdminProductsRoute: AdminProductsRoute,
   AdminSellersRoute: AdminSellersRoute,
