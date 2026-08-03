@@ -85,9 +85,35 @@ function WebsiteSettingsPage() {
             </Card>
 
             {/* PROMOTIONAL BANNERS */}
-            <Card title="Promotional Banners" desc="Auto-swiping carousels on the homepage and shop page. Use consistent aspect ratios for a uniform look.">
+            <Card title="Promotional Banners" desc="Auto-swiping carousels on the homepage and shop page. Whole images are shown without cropping.">
               <BannerManager />
             </Card>
+
+            {/* CAROUSEL BEHAVIOUR */}
+            <Card title="Carousel Settings" desc="Autoplay, timing, manual swipe and how banner images fit their frame.">
+              <FieldGroup
+                fields={[
+                  { name: "autoplay", label: "Autoplay banners", checkbox: true },
+                  { name: "interval_ms", label: "Slide interval (milliseconds)", type: "number", placeholder: "4000" },
+                  { name: "manual_swipe", label: "Allow manual swipe / drag", checkbox: true },
+                  { name: "fit", label: "Image fit — 'contain' (full image, no cropping) or 'cover' (fill frame)", placeholder: "contain" },
+                ]}
+                values={s.carousel as any}
+                onSubmit={(v) =>
+                  save.mutate({
+                    key: "carousel",
+                    value: {
+                      autoplay: !!v.autoplay,
+                      manual_swipe: !!v.manual_swipe,
+                      interval_ms: Math.max(1500, Number(v.interval_ms) || 4000),
+                      fit: String(v.fit).trim().toLowerCase() === "cover" ? "cover" : "contain",
+                    },
+                  })
+                }
+                saving={save.isPending}
+              />
+            </Card>
+
 
             {/* CONTACT */}
             <Card title="Contact Information" desc="Shown in the footer and anywhere contact details appear.">
