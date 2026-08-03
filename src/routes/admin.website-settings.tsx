@@ -412,8 +412,8 @@ function BannerManager() {
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                 {rows.map((b, idx) => (
                   <div key={b.id} className="rounded-xl overflow-hidden border bg-card">
-                    <div className="aspect-[16/6] w-full overflow-hidden bg-muted">
-                      <img src={b.image_url} alt="" loading="lazy" className="h-full w-full object-cover" />
+                    <div className="aspect-[16/6] w-full overflow-hidden bg-muted grid place-items-center">
+                      <img src={b.image_url} alt="" loading="lazy" className="max-h-full max-w-full object-contain" />
                     </div>
                     <div className="p-3 space-y-2 text-xs">
                       <input
