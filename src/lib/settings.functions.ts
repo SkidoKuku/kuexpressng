@@ -8,7 +8,7 @@ import type { Database } from "@/integrations/supabase/types";
  * Website Settings — a scalable key/value store for global site configuration.
  * Add new groups or fields here without any schema change.
  */
-export const SETTING_KEYS = ["branding", "homepage", "contact", "social", "general"] as const;
+export const SETTING_KEYS = ["branding", "homepage", "contact", "social", "general", "carousel"] as const;
 export type SettingKey = (typeof SETTING_KEYS)[number];
 
 export type BrandingSettings = { logo_url: string | null };
