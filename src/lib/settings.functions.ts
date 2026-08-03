@@ -8,7 +8,7 @@ import type { Database } from "@/integrations/supabase/types";
  * Website Settings — a scalable key/value store for global site configuration.
  * Add new groups or fields here without any schema change.
  */
-export const SETTING_KEYS = ["branding", "homepage", "contact", "social", "general"] as const;
+export const SETTING_KEYS = ["branding", "homepage", "contact", "social", "general", "carousel"] as const;
 export type SettingKey = (typeof SETTING_KEYS)[number];
 
 export type BrandingSettings = { logo_url: string | null };
@@ -31,6 +31,12 @@ export type GeneralSettings = {
   default_currency: string;
   maintenance_mode: boolean;
 };
+export type CarouselSettings = {
+  autoplay: boolean;
+  interval_ms: number;
+  manual_swipe: boolean;
+  fit: "contain" | "cover";
+};
 
 export type SiteSettings = {
   branding: BrandingSettings;
@@ -38,6 +44,7 @@ export type SiteSettings = {
   contact: ContactSettings;
   social: SocialSettings;
   general: GeneralSettings;
+  carousel: CarouselSettings;
 };
 
 export const DEFAULT_SETTINGS: SiteSettings = {
@@ -53,6 +60,7 @@ export const DEFAULT_SETTINGS: SiteSettings = {
     default_currency: "NGN",
     maintenance_mode: false,
   },
+  carousel: { autoplay: true, interval_ms: 4000, manual_swipe: true, fit: "contain" },
 };
 
 function publicClient() {
