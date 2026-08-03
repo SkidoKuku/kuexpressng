@@ -3,33 +3,42 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { listBanners, type BannerSlot } from "@/lib/banners.functions";
+import { useSiteSettings } from "@/hooks/use-site-settings";
 
 type Props = {
   slot: BannerSlot;
-  aspectClass?: string; // e.g. "aspect-[16/6]"
+  /** Fallback frame ratio, used until the first image reports its own ratio. */
+  aspectClass?: string;
   intervalMs?: number;
 };
 
-export function BannerCarousel({ slot, aspectClass = "aspect-[16/6]", intervalMs = 4000 }: Props) {
+export function BannerCarousel({ slot, aspectClass = "aspect-[16/6]", intervalMs }: Props) {
   const fetchFn = useServerFn(listBanners);
+  const { settings } = useSiteSettings();
+  const { autoplay, interval_ms, manual_swipe, fit } = settings.carousel;
+  const delay = intervalMs ?? interval_ms ?? 4000;
+
   const { data: banners = [] } = useQuery({
     queryKey: ["banners", slot],
     queryFn: () => fetchFn({ data: { slot } }),
   });
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
+  /** Widest natural ratio across slides → frame that fits every image without cropping. */
+  const [ratio, setRatio] = useState<number | null>(null);
   const dragStartX = useRef<number | null>(null);
   const dragMoved = useRef(false);
   const resumeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const count = banners.length;
 
   useEffect(() => {
-    if (count <= 1 || paused) return;
-    const t = setInterval(() => setIndex((i) => (i + 1) % count), intervalMs);
+    if (count <= 1 || paused || !autoplay) return;
+    const t = setInterval(() => setIndex((i) => (i + 1) % count), Math.max(1500, delay));
     return () => clearInterval(t);
-  }, [count, intervalMs, paused]);
+  }, [count, delay, paused, autoplay]);
 
   useEffect(() => { if (index >= count) setIndex(0); }, [count, index]);
+  useEffect(() => { setRatio(null); }, [slot, count]);
   useEffect(() => () => { if (resumeTimer.current) clearTimeout(resumeTimer.current); }, []);
 
   /** Pause autoplay while the user is interacting, then resume shortly after. */
@@ -42,12 +51,21 @@ export function BannerCarousel({ slot, aspectClass = "aspect-[16/6]", intervalMs
 
   if (count === 0) return null;
 
+  const contain = fit !== "cover";
+  const frameStyle = contain && ratio
+    ? { aspectRatio: String(Math.min(Math.max(ratio, 0.7), 2.8)) }
+    : undefined;
+
   return (
     <div
-      className={`group relative w-full ${aspectClass} max-h-[420px] overflow-hidden rounded-3xl shadow-card bg-muted select-none`}
+      className={`group relative w-full ${frameStyle ? "" : aspectClass} max-h-[520px] overflow-hidden rounded-3xl shadow-card bg-muted select-none`}
+      style={{ ...frameStyle, touchAction: "pan-y" }}
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
-      onPointerDown={(e) => { dragStartX.current = e.clientX; dragMoved.current = false; setPaused(true); }}
+      onPointerDown={(e) => {
+        if (!manual_swipe) return;
+        dragStartX.current = e.clientX; dragMoved.current = false; setPaused(true);
+      }}
       onPointerMove={(e) => {
         if (dragStartX.current !== null && Math.abs(e.clientX - dragStartX.current) > 8) dragMoved.current = true;
       }}
@@ -60,7 +78,6 @@ export function BannerCarousel({ slot, aspectClass = "aspect-[16/6]", intervalMs
         else setPaused(false);
       }}
       onPointerCancel={() => { dragStartX.current = null; setPaused(false); }}
-      style={{ touchAction: "pan-y" }}
       role="region"
       aria-label="Promotional banners"
     >
@@ -71,21 +88,39 @@ export function BannerCarousel({ slot, aspectClass = "aspect-[16/6]", intervalMs
       >
         {banners.map((b, i) => {
           const img = (
-            <img
-              src={b.image_url}
-              alt=""
-              className="h-full w-full object-cover"
-              draggable={false}
-              loading={i === 0 ? "eager" : "lazy"}
-              decoding="async"
-            />
+            <>
+              {/* Soft blurred backdrop fills any letterbox space so the frame stays uniform */}
+              {contain && (
+                <img
+                  src={b.image_url}
+                  alt=""
+                  aria-hidden
+                  className="absolute inset-0 h-full w-full object-cover scale-110 blur-xl opacity-45"
+                  draggable={false}
+                />
+              )}
+              <img
+                src={b.image_url}
+                alt=""
+                className={`relative h-full w-full ${contain ? "object-contain" : "object-cover"}`}
+                draggable={false}
+                loading={i === 0 ? "eager" : "lazy"}
+                decoding="async"
+                onLoad={(e) => {
+                  const el = e.currentTarget;
+                  if (!el.naturalWidth || !el.naturalHeight) return;
+                  const r = el.naturalWidth / el.naturalHeight;
+                  setRatio((prev) => (prev === null ? r : Math.min(prev, r)));
+                }}
+              />
+            </>
           );
           return (
             <div key={b.id} className="relative h-full w-full shrink-0 grow-0 basis-full overflow-hidden">
               {b.link_url ? (
                 <a
                   href={b.link_url}
-                  className="block h-full w-full"
+                  className="block relative h-full w-full"
                   tabIndex={i === index ? 0 : -1}
                   onClick={(e) => { if (dragMoved.current) e.preventDefault(); }}
                 >
