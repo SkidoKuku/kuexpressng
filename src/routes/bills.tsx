@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { AppShell } from "@/components/kx/AppShell";
 import { useState } from "react";
 import { Smartphone, Wifi, Zap, Tv, Globe, Dice5, ChevronRight, Check, Loader2 } from "lucide-react";
@@ -67,7 +67,14 @@ function BillsPage() {
   return (
     <AppShell>
       <div className="mx-auto max-w-4xl px-4 pt-4 md:pt-8">
-        <h1 className="text-2xl md:text-3xl font-bold mb-4">Bills & Recharge</h1>
+        <h1 className="text-2xl md:text-3xl font-bold mb-2">Bills & Recharge</h1>
+        <Link
+          to="/vtu"
+          className="mb-4 flex items-center justify-between rounded-2xl bg-primary-soft text-primary px-4 py-3 text-sm font-semibold"
+        >
+          <span>Instant recharge — airtime, data & electricity</span>
+          <ChevronRight size={16} />
+        </Link>
 
         <div className="flex gap-2 overflow-x-auto pb-2 -mx-4 px-4 md:mx-0 md:px-0">
           {tabs.map((t) => {

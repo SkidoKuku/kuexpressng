@@ -22,6 +22,7 @@ import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as MarketplaceCategoryRouteImport } from './routes/marketplace.$category'
 import { Route as AdminWebsiteSettingsRouteImport } from './routes/admin.website-settings'
 import { Route as AdminWalletsRouteImport } from './routes/admin.wallets'
+import { Route as AdminVtuRouteImport } from './routes/admin.vtu'
 import { Route as AdminUsersRouteImport } from './routes/admin.users'
 import { Route as AdminTransactionsRouteImport } from './routes/admin.transactions'
 import { Route as AdminSellersRouteImport } from './routes/admin.sellers'
@@ -29,6 +30,7 @@ import { Route as AdminProductsRouteImport } from './routes/admin.products'
 import { Route as AdminOrdersRouteImport } from './routes/admin.orders'
 import { Route as AdminAuditLogsRouteImport } from './routes/admin.audit-logs'
 import { Route as AuthenticatedWalletRouteImport } from './routes/_authenticated/wallet'
+import { Route as AuthenticatedVtuRouteImport } from './routes/_authenticated/vtu'
 import { Route as AuthenticatedSellerRouteImport } from './routes/_authenticated/seller'
 import { Route as AuthenticatedOrdersRouteImport } from './routes/_authenticated/orders'
 import { Route as AuthenticatedCheckoutRouteImport } from './routes/_authenticated/checkout'
@@ -101,6 +103,11 @@ const AdminWalletsRoute = AdminWalletsRouteImport.update({
   path: '/wallets',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminVtuRoute = AdminVtuRouteImport.update({
+  id: '/vtu',
+  path: '/vtu',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminUsersRoute = AdminUsersRouteImport.update({
   id: '/users',
   path: '/users',
@@ -134,6 +141,11 @@ const AdminAuditLogsRoute = AdminAuditLogsRouteImport.update({
 const AuthenticatedWalletRoute = AuthenticatedWalletRouteImport.update({
   id: '/wallet',
   path: '/wallet',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedVtuRoute = AuthenticatedVtuRouteImport.update({
+  id: '/vtu',
+  path: '/vtu',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedSellerRoute = AuthenticatedSellerRouteImport.update({
@@ -186,6 +198,7 @@ export interface FileRoutesByFullPath {
   '/checkout': typeof AuthenticatedCheckoutRoute
   '/orders': typeof AuthenticatedOrdersRoute
   '/seller': typeof AuthenticatedSellerRoute
+  '/vtu': typeof AuthenticatedVtuRoute
   '/wallet': typeof AuthenticatedWalletRouteWithChildren
   '/admin/audit-logs': typeof AdminAuditLogsRoute
   '/admin/orders': typeof AdminOrdersRoute
@@ -193,6 +206,7 @@ export interface FileRoutesByFullPath {
   '/admin/sellers': typeof AdminSellersRoute
   '/admin/transactions': typeof AdminTransactionsRoute
   '/admin/users': typeof AdminUsersRoute
+  '/admin/vtu': typeof AdminVtuRoute
   '/admin/wallets': typeof AdminWalletsRoute
   '/admin/website-settings': typeof AdminWebsiteSettingsRoute
   '/marketplace/$category': typeof MarketplaceCategoryRoute
@@ -213,6 +227,7 @@ export interface FileRoutesByTo {
   '/checkout': typeof AuthenticatedCheckoutRoute
   '/orders': typeof AuthenticatedOrdersRoute
   '/seller': typeof AuthenticatedSellerRoute
+  '/vtu': typeof AuthenticatedVtuRoute
   '/wallet': typeof AuthenticatedWalletRouteWithChildren
   '/admin/audit-logs': typeof AdminAuditLogsRoute
   '/admin/orders': typeof AdminOrdersRoute
@@ -220,6 +235,7 @@ export interface FileRoutesByTo {
   '/admin/sellers': typeof AdminSellersRoute
   '/admin/transactions': typeof AdminTransactionsRoute
   '/admin/users': typeof AdminUsersRoute
+  '/admin/vtu': typeof AdminVtuRoute
   '/admin/wallets': typeof AdminWalletsRoute
   '/admin/website-settings': typeof AdminWebsiteSettingsRoute
   '/marketplace/$category': typeof MarketplaceCategoryRoute
@@ -243,6 +259,7 @@ export interface FileRoutesById {
   '/_authenticated/checkout': typeof AuthenticatedCheckoutRoute
   '/_authenticated/orders': typeof AuthenticatedOrdersRoute
   '/_authenticated/seller': typeof AuthenticatedSellerRoute
+  '/_authenticated/vtu': typeof AuthenticatedVtuRoute
   '/_authenticated/wallet': typeof AuthenticatedWalletRouteWithChildren
   '/admin/audit-logs': typeof AdminAuditLogsRoute
   '/admin/orders': typeof AdminOrdersRoute
@@ -250,6 +267,7 @@ export interface FileRoutesById {
   '/admin/sellers': typeof AdminSellersRoute
   '/admin/transactions': typeof AdminTransactionsRoute
   '/admin/users': typeof AdminUsersRoute
+  '/admin/vtu': typeof AdminVtuRoute
   '/admin/wallets': typeof AdminWalletsRoute
   '/admin/website-settings': typeof AdminWebsiteSettingsRoute
   '/marketplace/$category': typeof MarketplaceCategoryRoute
@@ -273,6 +291,7 @@ export interface FileRouteTypes {
     | '/checkout'
     | '/orders'
     | '/seller'
+    | '/vtu'
     | '/wallet'
     | '/admin/audit-logs'
     | '/admin/orders'
@@ -280,6 +299,7 @@ export interface FileRouteTypes {
     | '/admin/sellers'
     | '/admin/transactions'
     | '/admin/users'
+    | '/admin/vtu'
     | '/admin/wallets'
     | '/admin/website-settings'
     | '/marketplace/$category'
@@ -300,6 +320,7 @@ export interface FileRouteTypes {
     | '/checkout'
     | '/orders'
     | '/seller'
+    | '/vtu'
     | '/wallet'
     | '/admin/audit-logs'
     | '/admin/orders'
@@ -307,6 +328,7 @@ export interface FileRouteTypes {
     | '/admin/sellers'
     | '/admin/transactions'
     | '/admin/users'
+    | '/admin/vtu'
     | '/admin/wallets'
     | '/admin/website-settings'
     | '/marketplace/$category'
@@ -329,6 +351,7 @@ export interface FileRouteTypes {
     | '/_authenticated/checkout'
     | '/_authenticated/orders'
     | '/_authenticated/seller'
+    | '/_authenticated/vtu'
     | '/_authenticated/wallet'
     | '/admin/audit-logs'
     | '/admin/orders'
@@ -336,6 +359,7 @@ export interface FileRouteTypes {
     | '/admin/sellers'
     | '/admin/transactions'
     | '/admin/users'
+    | '/admin/vtu'
     | '/admin/wallets'
     | '/admin/website-settings'
     | '/marketplace/$category'
@@ -454,6 +478,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminWalletsRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/vtu': {
+      id: '/admin/vtu'
+      path: '/vtu'
+      fullPath: '/admin/vtu'
+      preLoaderRoute: typeof AdminVtuRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/users': {
       id: '/admin/users'
       path: '/users'
@@ -501,6 +532,13 @@ declare module '@tanstack/react-router' {
       path: '/wallet'
       fullPath: '/wallet'
       preLoaderRoute: typeof AuthenticatedWalletRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/vtu': {
+      id: '/_authenticated/vtu'
+      path: '/vtu'
+      fullPath: '/vtu'
+      preLoaderRoute: typeof AuthenticatedVtuRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/seller': {
@@ -572,6 +610,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedCheckoutRoute: typeof AuthenticatedCheckoutRoute
   AuthenticatedOrdersRoute: typeof AuthenticatedOrdersRoute
   AuthenticatedSellerRoute: typeof AuthenticatedSellerRoute
+  AuthenticatedVtuRoute: typeof AuthenticatedVtuRoute
   AuthenticatedWalletRoute: typeof AuthenticatedWalletRouteWithChildren
 }
 
@@ -580,6 +619,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedCheckoutRoute: AuthenticatedCheckoutRoute,
   AuthenticatedOrdersRoute: AuthenticatedOrdersRoute,
   AuthenticatedSellerRoute: AuthenticatedSellerRoute,
+  AuthenticatedVtuRoute: AuthenticatedVtuRoute,
   AuthenticatedWalletRoute: AuthenticatedWalletRouteWithChildren,
 }
 
@@ -593,6 +633,7 @@ interface AdminRouteChildren {
   AdminSellersRoute: typeof AdminSellersRoute
   AdminTransactionsRoute: typeof AdminTransactionsRoute
   AdminUsersRoute: typeof AdminUsersRoute
+  AdminVtuRoute: typeof AdminVtuRoute
   AdminWalletsRoute: typeof AdminWalletsRoute
   AdminWebsiteSettingsRoute: typeof AdminWebsiteSettingsRoute
   AdminIndexRoute: typeof AdminIndexRoute
@@ -605,6 +646,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminSellersRoute: AdminSellersRoute,
   AdminTransactionsRoute: AdminTransactionsRoute,
   AdminUsersRoute: AdminUsersRoute,
+  AdminVtuRoute: AdminVtuRoute,
   AdminWalletsRoute: AdminWalletsRoute,
   AdminWebsiteSettingsRoute: AdminWebsiteSettingsRoute,
   AdminIndexRoute: AdminIndexRoute,
@@ -629,13 +671,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}

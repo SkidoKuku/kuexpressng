@@ -693,6 +693,81 @@ export type Database = {
         }
         Relationships: []
       }
+      vtu_transactions: {
+        Row: {
+          amount_kobo: number
+          created_at: string
+          error_message: string | null
+          id: string
+          network: string | null
+          provider: string
+          provider_reference: string | null
+          recipient: string
+          reference: string
+          refund_tx_id: string | null
+          request_payload: Json
+          response_payload: Json
+          service: string
+          status: string
+          updated_at: string
+          user_id: string
+          wallet_tx_id: string | null
+        }
+        Insert: {
+          amount_kobo: number
+          created_at?: string
+          error_message?: string | null
+          id?: string
+          network?: string | null
+          provider?: string
+          provider_reference?: string | null
+          recipient: string
+          reference: string
+          refund_tx_id?: string | null
+          request_payload?: Json
+          response_payload?: Json
+          service: string
+          status?: string
+          updated_at?: string
+          user_id: string
+          wallet_tx_id?: string | null
+        }
+        Update: {
+          amount_kobo?: number
+          created_at?: string
+          error_message?: string | null
+          id?: string
+          network?: string | null
+          provider?: string
+          provider_reference?: string | null
+          recipient?: string
+          reference?: string
+          refund_tx_id?: string | null
+          request_payload?: Json
+          response_payload?: Json
+          service?: string
+          status?: string
+          updated_at?: string
+          user_id?: string
+          wallet_tx_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "vtu_transactions_refund_tx_id_fkey"
+            columns: ["refund_tx_id"]
+            isOneToOne: false
+            referencedRelation: "wallet_transactions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vtu_transactions_wallet_tx_id_fkey"
+            columns: ["wallet_tx_id"]
+            isOneToOne: false
+            referencedRelation: "wallet_transactions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       wallet_transactions: {
         Row: {
           amount_kobo: number
