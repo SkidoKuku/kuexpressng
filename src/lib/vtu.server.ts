@@ -9,7 +9,13 @@ import { getProvider, type PurchaseInput } from "@/lib/vtu-provider.server";
 
 export type PurchaseRequest =
   | { service: "airtime"; network: VtuNetwork; recipient: string; amount_naira: number }
-  | { service: "data"; network: VtuNetwork; recipient: string; plan_code: string; amount_naira: number }
+  | {
+      service: "data";
+      network: VtuNetwork;
+      recipient: string;
+      plan_code: string;
+      amount_naira: number;
+    }
   | {
       service: "electricity";
       disco: VtuDisco;
@@ -37,14 +43,19 @@ const CATEGORY = {
   electricity: "electricity",
 } as const;
 
-export async function runVtuPurchase(req: PurchaseRequest, userId: string): Promise<PurchaseOutcome> {
+export async function runVtuPurchase(
+  req: PurchaseRequest,
+  userId: string,
+): Promise<PurchaseOutcome> {
   const provider = getProvider();
   if (!provider.isConfigured()) {
     throw new Error("VTU service is not configured yet. Please try again later.");
   }
 
   const recipient =
-    req.service === "electricity" ? req.recipient.replace(/\s+/g, "") : normalizePhone(req.recipient);
+    req.service === "electricity"
+      ? req.recipient.replace(/\s+/g, "")
+      : normalizePhone(req.recipient);
   if (req.service !== "electricity" && !isValidPhone(recipient)) {
     throw new Error("Enter a valid Nigerian phone number");
   }
@@ -226,7 +237,10 @@ async function refundWallet(
     _metadata: { reference, reason: "vtu_failed" } as unknown as Json,
   });
   if (error) {
-    console.error("[vtu] REFUND FAILED — manual action required", { reference, error: error.message });
+    console.error("[vtu] REFUND FAILED — manual action required", {
+      reference,
+      error: error.message,
+    });
     return null;
   }
   return (data as { id?: string } | null)?.id ?? null;

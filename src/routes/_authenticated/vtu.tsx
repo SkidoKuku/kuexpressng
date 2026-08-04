@@ -67,7 +67,10 @@ function VtuPage() {
   const buy = useServerFn(purchaseVtu);
   const fetchHistory = useServerFn(listMyVtuTransactions);
 
-  const { data: summary } = useQuery({ queryKey: ["wallet-summary"], queryFn: () => fetchSummary() });
+  const { data: summary } = useQuery({
+    queryKey: ["wallet-summary"],
+    queryFn: () => fetchSummary(),
+  });
   const balance = (summary?.balance_kobo ?? 0) / 100;
 
   const { data: plansRes, isLoading: plansLoading } = useQuery({
@@ -82,7 +85,10 @@ function VtuPage() {
     queryFn: () => fetchHistory({ data: {} }),
   });
 
-  const selectedPlan = useMemo(() => plans.find((p) => p.code === planCode) ?? null, [plans, planCode]);
+  const selectedPlan = useMemo(
+    () => plans.find((p) => p.code === planCode) ?? null,
+    [plans, planCode],
+  );
   const payable = service === "data" ? (selectedPlan?.amount_naira ?? amount) : amount;
 
   const meterMut = useMutation({
@@ -159,7 +165,8 @@ function VtuPage() {
       <div className="mx-auto max-w-3xl px-4 pt-4 md:pt-8 pb-16">
         <h1 className="text-2xl md:text-3xl font-bold">Instant Recharge</h1>
         <p className="text-sm text-muted-foreground">
-          Airtime, data and electricity paid straight from your wallet. Balance: {formatNaira(balance)}
+          Airtime, data and electricity paid straight from your wallet. Balance:{" "}
+          {formatNaira(balance)}
         </p>
 
         <div className="mt-4 flex gap-2 overflow-x-auto pb-2">
@@ -173,7 +180,9 @@ function VtuPage() {
                   setCustomerName(null);
                 }}
                 className={`shrink-0 inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition-colors ${
-                  active ? "bg-primary text-primary-foreground shadow-card" : "bg-card text-foreground shadow-soft"
+                  active
+                    ? "bg-primary text-primary-foreground shadow-card"
+                    : "bg-card text-foreground shadow-soft"
                 }`}
               >
                 <t.icon size={14} /> {t.label}
@@ -241,7 +250,9 @@ function VtuPage() {
           {service === "electricity" && (
             <>
               <div>
-                <label className="text-xs font-semibold text-muted-foreground">Distribution company</label>
+                <label className="text-xs font-semibold text-muted-foreground">
+                  Distribution company
+                </label>
                 <select
                   value={disco}
                   onChange={(e) => {
@@ -289,7 +300,11 @@ function VtuPage() {
                     onClick={() => meterMut.mutate()}
                     className="rounded-xl bg-primary-soft text-primary px-4 text-xs font-semibold inline-flex items-center gap-1 disabled:opacity-50"
                   >
-                    {meterMut.isPending ? <Loader2 size={12} className="animate-spin" /> : <Search size={12} />}
+                    {meterMut.isPending ? (
+                      <Loader2 size={12} className="animate-spin" />
+                    ) : (
+                      <Search size={12} />
+                    )}
                     Verify
                   </button>
                 </div>
@@ -312,17 +327,18 @@ function VtuPage() {
                 className="mt-1 w-full rounded-xl border border-input bg-background px-4 py-2.5 text-sm"
               />
               <div className="mt-2 flex flex-wrap gap-2">
-                {(service === "electricity" ? [1000, 2000, 5000, 10000, 20000] : [100, 200, 500, 1000, 2000]).map(
-                  (v) => (
-                    <button
-                      key={v}
-                      onClick={() => setAmount(v)}
-                      className="rounded-full bg-muted px-3 py-1 text-xs font-medium hover:bg-primary-soft hover:text-primary"
-                    >
-                      {formatNaira(v)}
-                    </button>
-                  ),
-                )}
+                {(service === "electricity"
+                  ? [1000, 2000, 5000, 10000, 20000]
+                  : [100, 200, 500, 1000, 2000]
+                ).map((v) => (
+                  <button
+                    key={v}
+                    onClick={() => setAmount(v)}
+                    className="rounded-full bg-muted px-3 py-1 text-xs font-medium hover:bg-primary-soft hover:text-primary"
+                  >
+                    {formatNaira(v)}
+                  </button>
+                ))}
               </div>
             </div>
           )}
@@ -342,7 +358,9 @@ function VtuPage() {
 
         <h2 className="mt-8 font-semibold">Recharge history</h2>
         <div className="mt-3 bg-card rounded-2xl shadow-card divide-y divide-border">
-          {historyLoading && <div className="p-6 text-center text-sm text-muted-foreground">Loading…</div>}
+          {historyLoading && (
+            <div className="p-6 text-center text-sm text-muted-foreground">Loading…</div>
+          )}
           {!historyLoading && history.length === 0 && (
             <div className="p-6 text-center text-sm text-muted-foreground">No recharges yet.</div>
           )}
@@ -354,11 +372,16 @@ function VtuPage() {
                   {t.service} · {t.recipient}
                 </div>
                 <div className="text-[11px] text-muted-foreground">
-                  {new Date(t.created_at).toLocaleString("en-NG", { dateStyle: "medium", timeStyle: "short" })}
+                  {new Date(t.created_at).toLocaleString("en-NG", {
+                    dateStyle: "medium",
+                    timeStyle: "short",
+                  })}
                   {" · "}
                   <span className="font-mono">{t.reference}</span>
                 </div>
-                {t.error_message && <div className="text-[11px] text-destructive mt-0.5">{t.error_message}</div>}
+                {t.error_message && (
+                  <div className="text-[11px] text-destructive mt-0.5">{t.error_message}</div>
+                )}
               </div>
               <div className="text-right">
                 <div className="text-sm font-semibold">{formatNaira(t.amount_kobo / 100)}</div>
@@ -379,5 +402,7 @@ function StatusChip({ status }: { status: string }) {
       : status === "failed" || status === "refunded"
         ? "bg-destructive/10 text-destructive"
         : "bg-muted text-muted-foreground";
-  return <span className={`text-[10px] px-2 py-0.5 rounded-full font-semibold ${cls}`}>{status}</span>;
+  return (
+    <span className={`text-[10px] px-2 py-0.5 rounded-full font-semibold ${cls}`}>{status}</span>
+  );
 }

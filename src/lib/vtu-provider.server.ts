@@ -20,8 +20,21 @@ export type ProviderResult = {
 };
 
 export type PurchaseInput =
-  | { service: "airtime"; network: VtuNetwork; recipient: string; amountNaira: number; reference: string }
-  | { service: "data"; network: VtuNetwork; recipient: string; planCode: string; amountNaira: number; reference: string }
+  | {
+      service: "airtime";
+      network: VtuNetwork;
+      recipient: string;
+      amountNaira: number;
+      reference: string;
+    }
+  | {
+      service: "data";
+      network: VtuNetwork;
+      recipient: string;
+      planCode: string;
+      amountNaira: number;
+      reference: string;
+    }
   | {
       service: "electricity";
       disco: VtuDisco;
@@ -36,7 +49,10 @@ export type VtuProvider = {
   isConfigured: () => boolean;
   purchase: (input: PurchaseInput) => Promise<ProviderResult>;
   listDataPlans: (network: VtuNetwork) => Promise<VtuDataPlan[]>;
-  verifyMeter: (disco: VtuDisco, meterNo: string) => Promise<{ customerName: string | null; raw: unknown }>;
+  verifyMeter: (
+    disco: VtuDisco,
+    meterNo: string,
+  ) => Promise<{ customerName: string | null; raw: unknown }>;
 };
 
 const CK_NETWORKS: Record<VtuNetwork, string> = {
@@ -69,9 +85,13 @@ function ckCredentials() {
   return { userId, apiKey, callbackUrl };
 }
 
-async function ckRequest(path: string, params: Record<string, string | undefined>): Promise<unknown> {
+async function ckRequest(
+  path: string,
+  params: Record<string, string | undefined>,
+): Promise<unknown> {
   const { userId, apiKey, callbackUrl } = ckCredentials();
-  if (!userId || !apiKey) throw new Error("VTU provider is not configured yet. Please try again later.");
+  if (!userId || !apiKey)
+    throw new Error("VTU provider is not configured yet. Please try again later.");
 
   const url = new URL(`${CK_BASE}/${path}`);
   url.searchParams.set("UserID", userId);
@@ -93,7 +113,9 @@ async function ckRequest(path: string, params: Record<string, string | undefined
       /* ClubKonnect can answer with plain text on errors */
     }
     if (!res.ok) {
-      throw new Error(`Provider HTTP ${res.status}: ${typeof parsed === "string" ? parsed.slice(0, 180) : "error"}`);
+      throw new Error(
+        `Provider HTTP ${res.status}: ${typeof parsed === "string" ? parsed.slice(0, 180) : "error"}`,
+      );
     }
     return parsed;
   } catch (err) {
@@ -122,12 +144,19 @@ function interpret(raw: unknown): ProviderResult {
   const statusText = str(rec["status"] ?? rec["Status"]).toUpperCase();
   const code = str(rec["statuscode"] ?? rec["StatusCode"]);
   const orderId = str(rec["orderid"] ?? rec["OrderID"]) || null;
-  const errorText = str(rec["errorMessage"] ?? rec["error"] ?? (typeof raw === "string" ? raw : ""));
+  const errorText = str(
+    rec["errorMessage"] ?? rec["error"] ?? (typeof raw === "string" ? raw : ""),
+  );
 
   if (statusText === "ORDER_COMPLETED") {
     return { providerReference: orderId, status: "success", raw, errorMessage: null };
   }
-  if (statusText === "ORDER_RECEIVED" || statusText === "ORDER_ONHOLD" || code === "100" || code === "199") {
+  if (
+    statusText === "ORDER_RECEIVED" ||
+    statusText === "ORDER_ONHOLD" ||
+    code === "100" ||
+    code === "199"
+  ) {
     return { providerReference: orderId, status: "processing", raw, errorMessage: null };
   }
   return {

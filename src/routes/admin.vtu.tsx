@@ -11,15 +11,15 @@ import { useState } from "react";
 export const Route = createFileRoute("/admin/vtu")({
   ssr: false,
   head: () => ({
-    meta: [
-      { title: "Admin · VTU — KuExpress" },
-      { name: "robots", content: "noindex,nofollow" },
-    ],
+    meta: [{ title: "Admin · VTU — KuExpress" }, { name: "robots", content: "noindex,nofollow" }],
   }),
   beforeLoad: async () => {
     const { data: userRes } = await supabase.auth.getUser();
     if (!userRes.user) throw redirect({ to: "/auth" });
-    const { data: ok } = await supabase.rpc("has_role", { _user_id: userRes.user.id, _role: "admin" });
+    const { data: ok } = await supabase.rpc("has_role", {
+      _user_id: userRes.user.id,
+      _role: "admin",
+    });
     if (!ok) throw redirect({ to: "/" });
   },
   component: AdminVtuPage,
@@ -55,7 +55,13 @@ function AdminVtuPage() {
         data: {
           search: search || null,
           service: (service || null) as "airtime" | "data" | "electricity" | null,
-          status: (status || null) as "pending" | "processing" | "success" | "failed" | "refunded" | null,
+          status: (status || null) as
+            | "pending"
+            | "processing"
+            | "success"
+            | "failed"
+            | "refunded"
+            | null,
           limit: 200,
         },
       }),
@@ -68,7 +74,10 @@ function AdminVtuPage() {
   return (
     <AppShell>
       <div className="mx-auto max-w-6xl px-4 pt-4 md:pt-8 pb-16">
-        <Link to="/admin" className="inline-flex items-center gap-1 text-sm text-muted-foreground mb-3">
+        <Link
+          to="/admin"
+          className="inline-flex items-center gap-1 text-sm text-muted-foreground mb-3"
+        >
           <ArrowLeft size={14} /> Admin
         </Link>
         <h1 className="text-2xl md:text-3xl font-bold">VTU management</h1>
@@ -147,18 +156,27 @@ function AdminVtuPage() {
               {list.map((r) => (
                 <tr key={r.id} className="border-t border-border">
                   <td className="px-4 py-3 text-xs text-muted-foreground whitespace-nowrap">
-                    {new Date(r.created_at).toLocaleString("en-NG", { dateStyle: "short", timeStyle: "short" })}
+                    {new Date(r.created_at).toLocaleString("en-NG", {
+                      dateStyle: "short",
+                      timeStyle: "short",
+                    })}
                   </td>
                   <td className="px-4 py-3 capitalize">
                     {r.service}
-                    {r.network ? <span className="text-xs text-muted-foreground"> · {r.network}</span> : null}
+                    {r.network ? (
+                      <span className="text-xs text-muted-foreground"> · {r.network}</span>
+                    ) : null}
                   </td>
                   <td className="px-4 py-3 font-mono text-xs">{r.recipient}</td>
                   <td className="px-4 py-3 font-mono text-[10px]">
                     <div>{r.reference}</div>
-                    {r.provider_reference && <div className="text-muted-foreground">{r.provider_reference}</div>}
+                    {r.provider_reference && (
+                      <div className="text-muted-foreground">{r.provider_reference}</div>
+                    )}
                   </td>
-                  <td className="px-4 py-3 text-right font-semibold">{formatNaira(r.amount_kobo / 100)}</td>
+                  <td className="px-4 py-3 text-right font-semibold">
+                    {formatNaira(r.amount_kobo / 100)}
+                  </td>
                   <td className="px-4 py-3">
                     <span
                       className={`text-[11px] px-2 py-0.5 rounded-full font-semibold ${
@@ -173,7 +191,10 @@ function AdminVtuPage() {
                     </span>
                   </td>
                   <td className="px-4 py-3 text-right">
-                    <button onClick={() => setOpen(r)} className="text-xs font-semibold text-primary">
+                    <button
+                      onClick={() => setOpen(r)}
+                      className="text-xs font-semibold text-primary"
+                    >
                       Details
                     </button>
                   </td>
@@ -199,7 +220,9 @@ function AdminVtuPage() {
             </div>
             <div className="p-5 space-y-4 text-xs">
               {open.error_message && (
-                <div className="rounded-xl bg-destructive/10 text-destructive px-3 py-2">{open.error_message}</div>
+                <div className="rounded-xl bg-destructive/10 text-destructive px-3 py-2">
+                  {open.error_message}
+                </div>
               )}
               <div>
                 <div className="font-semibold mb-1">Request</div>

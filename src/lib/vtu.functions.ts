@@ -56,7 +56,10 @@ export const listVtuDataPlans = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { getProvider } = await import("@/lib/vtu-provider.server");
     try {
-      return { plans: await getProvider().listDataPlans(data.network), error: null as string | null };
+      return {
+        plans: await getProvider().listDataPlans(data.network),
+        error: null as string | null,
+      };
     } catch (err) {
       console.error("[vtu] listDataPlans failed", err);
       return { plans: [], error: err instanceof Error ? err.message : "Could not load data plans" };
@@ -75,7 +78,10 @@ export const verifyVtuMeter = createServerFn({ method: "POST" })
       return { customer_name: res.customerName, error: null as string | null };
     } catch (err) {
       console.error("[vtu] verifyMeter failed", err);
-      return { customer_name: null, error: err instanceof Error ? err.message : "Meter verification failed" };
+      return {
+        customer_name: null,
+        error: err instanceof Error ? err.message : "Meter verification failed",
+      };
     }
   });
 
