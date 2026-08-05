@@ -3,6 +3,7 @@ import { Home, ShoppingBag, Wallet, Receipt, User, Bell, Search, ShoppingCart } 
 import { Logo } from "./Logo";
 import { useAuth } from "@/hooks/use-auth";
 import { useCartCount } from "@/hooks/use-cart-count";
+import { useWalletSync } from "@/hooks/use-wallet-sync";
 import { useState, type ReactNode, type FormEvent } from "react";
 
 const tabs = [
@@ -18,6 +19,7 @@ export function AppShell({ children, hideTopBar = false }: { children: ReactNode
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const { user } = useAuth();
   const cartCount = useCartCount();
+  useWalletSync();
   const navigate = useNavigate();
   const [search, setSearch] = useState("");
   const initials = (user?.user_metadata?.full_name || user?.email || "KX")
