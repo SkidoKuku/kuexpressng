@@ -40,22 +40,36 @@ function CallbackPage() {
         await new Promise((r) => setTimeout(r, 250));
       }
       if (cancelled) return;
-      try {
-        const r: any = await verify({ data: { reference: ref } });
-        if (cancelled) return;
-        if (r.status === "success") {
-          setState("success");
-          setMsg(r.already ? "Payment already confirmed." : "Wallet funded successfully.");
-          // Force a fresh fetch of the wallet so the balance updates immediately.
-          await qc.invalidateQueries({ queryKey: ["wallet-summary"] });
-          await qc.refetchQueries({ queryKey: ["wallet-summary"], type: "all" });
-        } else {
-          setState("failed");
-          setMsg(`Payment ${r.status}.`);
+
+      // Paystack can still be settling the charge — retry verification a few
+      // times before giving up so the balance always lands.
+      let lastErr = "";
+      for (let attempt = 0; attempt < 6; attempt++) {
+        try {
+          const r: any = await verify({ data: { reference: ref } });
+          if (cancelled) return;
+          if (r.status === "success") {
+            setState("success");
+            setMsg(r.already ? "Payment already confirmed." : "Wallet funded successfully.");
+            await qc.invalidateQueries();
+            await qc.refetchQueries({ queryKey: ["wallet-summary"], type: "all" });
+            return;
+          }
+          if (r.status === "failed" || r.status === "abandoned" || r.status === "reversed") {
+            setState("failed");
+            setMsg(`Payment ${r.status}.`);
+            return;
+          }
+          lastErr = `Payment is still ${r.status}.`;
+        } catch (e: any) {
+          lastErr = e?.message ?? "Verification failed";
         }
-      } catch (e: any) {
-        if (!cancelled) { setState("failed"); setMsg(e.message); }
+        setMsg("Still confirming with Paystack…");
+        await new Promise((r) => setTimeout(r, 2000));
+        if (cancelled) return;
       }
+      setState("failed");
+      setMsg(`${lastErr} If you were debited, your balance will update shortly.`);
     })();
     return () => { cancelled = true; };
   }, [ref]);
