@@ -1,9 +1,12 @@
 /**
  * VTU provider layer (server-only).
  *
- * Stage 1 ships a single provider: ClubKonnect. Additional providers
- * (VTpass, Quickteller, Reloadly) implement `VtuProvider` and register
- * themselves in `PROVIDERS` — no frontend change required.
+ * A provider's ONLY responsibility is talking to its upstream API and
+ * returning normalized results. Providers never touch wallets, Supabase,
+ * users or auth — that lives in `vtu.server.ts`.
+ *
+ * Adding VTpass / Reloadly / Quickteller later means writing another class
+ * that implements `VtuProvider` and registering it in `PROVIDERS`.
  */
 import type { MeterType, VtuDisco, VtuNetwork, VtuDataPlan } from "./vtu.shared";
 
@@ -19,35 +22,27 @@ export type ProviderResult = {
   errorMessage: string | null;
 };
 
+type BaseInput = {
+  recipient: string;
+  amountNaira: number;
+  reference: string;
+  /** Optional per-request override of the provider callback URL. */
+  callbackUrl?: string;
+};
+
 export type PurchaseInput =
-  | {
-      service: "airtime";
-      network: VtuNetwork;
-      recipient: string;
-      amountNaira: number;
-      reference: string;
-    }
-  | {
-      service: "data";
-      network: VtuNetwork;
-      recipient: string;
-      planCode: string;
-      amountNaira: number;
-      reference: string;
-    }
-  | {
-      service: "electricity";
-      disco: VtuDisco;
-      meterType: MeterType;
-      recipient: string;
-      amountNaira: number;
-      reference: string;
-    };
+  | (BaseInput & { service: "airtime"; network: VtuNetwork })
+  | (BaseInput & { service: "data"; network: VtuNetwork; planCode: string })
+  | (BaseInput & { service: "electricity"; disco: VtuDisco; meterType: MeterType })
+  | (BaseInput & { service: "cable"; cableCode: string; variationCode: string })
+  | (BaseInput & { service: "betting"; platformCode: string; customerId: string });
 
 export type VtuProvider = {
   id: string;
   isConfigured: () => boolean;
   purchase: (input: PurchaseInput) => Promise<ProviderResult>;
+  /** Ask the provider for the current state of a previously submitted RequestID. */
+  queryByReference: (reference: string) => Promise<ProviderResult>;
   listDataPlans: (network: VtuNetwork) => Promise<VtuDataPlan[]>;
   verifyMeter: (
     disco: VtuDisco,
@@ -78,55 +73,23 @@ const CK_DISCOS: Record<VtuDisco, string> = {
 
 const CK_METER: Record<MeterType, string> = { prepaid: "01", postpaid: "02" };
 
-function ckCredentials() {
-  const userId = process.env["CLUBKONNECT_USER_ID"];
-  const apiKey = process.env["CLUBKONNECT_API_KEY"];
-  const callbackUrl = process.env["CLUBKONNECT_CALLBACK_URL"];
-  return { userId, apiKey, callbackUrl };
-}
-
-async function ckRequest(
-  path: string,
-  params: Record<string, string | undefined>,
-): Promise<unknown> {
-  const { userId, apiKey, callbackUrl } = ckCredentials();
-  if (!userId || !apiKey)
-    throw new Error("VTU provider is not configured yet. Please try again later.");
-
-  const url = new URL(`${CK_BASE}/${path}`);
-  url.searchParams.set("UserID", userId);
-  url.searchParams.set("APIKey", apiKey);
-  if (callbackUrl) url.searchParams.set("CallBackURL", callbackUrl);
-  for (const [k, v] of Object.entries(params)) {
-    if (v !== undefined && v !== "") url.searchParams.set(k, v);
-  }
-
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
-  try {
-    const res = await fetch(url.toString(), { signal: controller.signal });
-    const text = await res.text();
-    let parsed: unknown = text;
-    try {
-      parsed = JSON.parse(text);
-    } catch {
-      /* ClubKonnect can answer with plain text on errors */
-    }
-    if (!res.ok) {
-      throw new Error(
-        `Provider HTTP ${res.status}: ${typeof parsed === "string" ? parsed.slice(0, 180) : "error"}`,
-      );
-    }
-    return parsed;
-  } catch (err) {
-    if (err instanceof Error && err.name === "AbortError") {
-      throw new Error("Provider timed out. Your wallet was not charged.");
-    }
-    throw err;
-  } finally {
-    clearTimeout(timer);
-  }
-}
+/** Provider status/error codes mapped to messages safe to show a customer. */
+const CK_ERROR_MESSAGES: Record<string, string> = {
+  INVALID_CREDENTIALS: "VTU service credentials are invalid. Please contact support.",
+  MISSING_APIKEY: "VTU service is not configured yet. Please try again later.",
+  MISSING_USERID: "VTU service is not configured yet. Please try again later.",
+  INVALID_AMOUNT: "That amount is not allowed for this service.",
+  MINIMUM_100: "The minimum amount for this service is ₦100.",
+  INVALID_RECIPIENT: "The recipient number is not valid for this network.",
+  INVALID_MOBILENETWORK: "Please select a valid network.",
+  INVALID_MOBILENUMBER: "The phone number is not valid.",
+  INVALID_METERNO: "The meter number is not valid.",
+  INVALID_SMARTCARDNO: "The smartcard number is not valid.",
+  INVALID_REQUESTID: "Duplicate request — please start a new purchase.",
+  ORDER_CANCELLED: "The provider cancelled this order.",
+  ORDER_FAILED: "The provider could not complete this order.",
+  INSUFFICIENT_BALANCE: "VTU service is temporarily unavailable. Please try again later.",
+};
 
 type CkResponse = Record<string, unknown>;
 
@@ -138,7 +101,14 @@ function str(value: unknown): string {
   return typeof value === "string" ? value : typeof value === "number" ? String(value) : "";
 }
 
-/** Map a ClubKonnect order response onto our normalized shape. */
+function ckCredentials() {
+  const userId = process.env["CLUBKONNECT_USER_ID"];
+  const apiKey = process.env["CLUBKONNECT_API_KEY"];
+  const callbackUrl = process.env["CLUBKONNECT_CALLBACK_URL"];
+  return { userId, apiKey, callbackUrl };
+}
+
+/** Map a ClubKonnect response onto our normalized shape. */
 function interpret(raw: unknown): ProviderResult {
   const rec = asRecord(raw);
   const statusText = str(rec["status"] ?? rec["Status"]).toUpperCase();
@@ -147,6 +117,7 @@ function interpret(raw: unknown): ProviderResult {
   const errorText = str(
     rec["errorMessage"] ?? rec["error"] ?? (typeof raw === "string" ? raw : ""),
   );
+  const errorKey = (errorText || statusText).toUpperCase().replace(/[^A-Z0-9_]/g, "_");
 
   if (statusText === "ORDER_COMPLETED") {
     return { providerReference: orderId, status: "success", raw, errorMessage: null };
@@ -154,6 +125,7 @@ function interpret(raw: unknown): ProviderResult {
   if (
     statusText === "ORDER_RECEIVED" ||
     statusText === "ORDER_ONHOLD" ||
+    statusText === "ORDER_PROCESSING" ||
     code === "100" ||
     code === "199"
   ) {
@@ -163,48 +135,45 @@ function interpret(raw: unknown): ProviderResult {
     providerReference: orderId,
     status: "failed",
     raw,
-    errorMessage: errorText || statusText || "Provider rejected the request",
+    errorMessage:
+      CK_ERROR_MESSAGES[errorKey] ??
+      CK_ERROR_MESSAGES[statusText] ??
+      errorText ||
+      statusText ||
+      "Provider rejected the request",
   };
 }
 
-const clubkonnect: VtuProvider = {
-  id: "clubkonnect",
-  isConfigured: () => {
+class ClubKonnectProvider implements VtuProvider {
+  readonly id = "clubkonnect";
+
+  isConfigured() {
     const { userId, apiKey } = ckCredentials();
     return Boolean(userId && apiKey);
-  },
+  }
 
-  purchase: async (input) => {
-    if (input.service === "airtime") {
-      const raw = await ckRequest("APIAirtimeV1.asp", {
-        MobileNetwork: CK_NETWORKS[input.network],
-        Amount: String(input.amountNaira),
-        MobileNumber: input.recipient,
-        RequestID: input.reference,
-      });
-      return interpret(raw);
+  async purchase(input: PurchaseInput): Promise<ProviderResult> {
+    switch (input.service) {
+      case "airtime":
+        return this.purchaseAirtime(input);
+      case "data":
+        return this.purchaseData(input);
+      case "electricity":
+        return this.purchaseElectricity(input);
+      case "cable":
+        return this.purchaseCable(input);
+      case "betting":
+        return this.purchaseBetting(input);
     }
-    if (input.service === "data") {
-      const raw = await ckRequest("APIDatabundleV1.asp", {
-        MobileNetwork: CK_NETWORKS[input.network],
-        DataPlan: input.planCode,
-        MobileNumber: input.recipient,
-        RequestID: input.reference,
-      });
-      return interpret(raw);
-    }
-    const raw = await ckRequest("APIElectricityV1.asp", {
-      ElectricCompany: CK_DISCOS[input.disco],
-      MeterType: CK_METER[input.meterType],
-      MeterNo: input.recipient,
-      Amount: String(input.amountNaira),
-      RequestID: input.reference,
-    });
+  }
+
+  async queryByReference(reference: string): Promise<ProviderResult> {
+    const raw = await this.request("APIQueryV1.asp", { OrderID: reference });
     return interpret(raw);
-  },
+  }
 
-  listDataPlans: async (network) => {
-    const raw = await ckRequest("APIDatabundlePlansV2.asp", {});
+  async listDataPlans(network: VtuNetwork): Promise<VtuDataPlan[]> {
+    const raw = await this.request("APIDatabundlePlansV2.asp", {});
     const rec = asRecord(raw);
     const mobileNetworks = asRecord(rec["MOBILE_NETWORK"]);
     const wantedCode = CK_NETWORKS[network];
@@ -238,18 +207,150 @@ const clubkonnect: VtuProvider = {
       }
     }
     return plans;
-  },
+  }
 
-  verifyMeter: async (disco, meterNo) => {
-    const raw = await ckRequest("APIVerifyElectricityV1.asp", {
+  async verifyMeter(disco: VtuDisco, meterNo: string) {
+    const raw = await this.request("APIVerifyElectricityV1.asp", {
       ElectricCompany: CK_DISCOS[disco],
       meterno: meterNo,
     });
     const rec = asRecord(raw);
     const name = str(rec["customer_name"] ?? rec["customerName"] ?? rec["Customer_Name"]);
     return { customerName: name || null, raw };
-  },
-};
+  }
+
+  // ── per-service handlers ────────────────────────────────────────────────
+
+  private async purchaseAirtime(
+    input: Extract<PurchaseInput, { service: "airtime" }>,
+  ): Promise<ProviderResult> {
+    const raw = await this.request(
+      "APIAirtimeV1.asp",
+      {
+        MobileNetwork: CK_NETWORKS[input.network],
+        Amount: String(input.amountNaira),
+        MobileNumber: input.recipient,
+        RequestID: input.reference,
+      },
+      input.callbackUrl,
+    );
+    return interpret(raw);
+  }
+
+  private async purchaseData(
+    input: Extract<PurchaseInput, { service: "data" }>,
+  ): Promise<ProviderResult> {
+    const raw = await this.request(
+      "APIDatabundleV1.asp",
+      {
+        MobileNetwork: CK_NETWORKS[input.network],
+        DataPlan: input.planCode,
+        MobileNumber: input.recipient,
+        RequestID: input.reference,
+      },
+      input.callbackUrl,
+    );
+    return interpret(raw);
+  }
+
+  private async purchaseElectricity(
+    input: Extract<PurchaseInput, { service: "electricity" }>,
+  ): Promise<ProviderResult> {
+    const raw = await this.request(
+      "APIElectricityV1.asp",
+      {
+        ElectricCompany: CK_DISCOS[input.disco],
+        MeterType: CK_METER[input.meterType],
+        MeterNo: input.recipient,
+        Amount: String(input.amountNaira),
+        RequestID: input.reference,
+      },
+      input.callbackUrl,
+    );
+    return interpret(raw);
+  }
+
+  private async purchaseCable(
+    input: Extract<PurchaseInput, { service: "cable" }>,
+  ): Promise<ProviderResult> {
+    const raw = await this.request(
+      "APICableTVV1.asp",
+      {
+        CableTV: input.cableCode,
+        Package: input.variationCode,
+        SmartCardNo: input.recipient,
+        RequestID: input.reference,
+      },
+      input.callbackUrl,
+    );
+    return interpret(raw);
+  }
+
+  private async purchaseBetting(
+    input: Extract<PurchaseInput, { service: "betting" }>,
+  ): Promise<ProviderResult> {
+    const raw = await this.request(
+      "APIBettingV1.asp",
+      {
+        BettingCompany: input.platformCode,
+        CustomerID: input.customerId,
+        Amount: String(input.amountNaira),
+        RequestID: input.reference,
+      },
+      input.callbackUrl,
+    );
+    return interpret(raw);
+  }
+
+  // ── transport ───────────────────────────────────────────────────────────
+
+  private async request(
+    path: string,
+    params: Record<string, string | undefined>,
+    callbackOverride?: string,
+  ): Promise<unknown> {
+    const { userId, apiKey, callbackUrl } = ckCredentials();
+    if (!userId || !apiKey)
+      throw new Error("VTU provider is not configured yet. Please try again later.");
+
+    const url = new URL(`${CK_BASE}/${path}`);
+    url.searchParams.set("UserID", userId);
+    url.searchParams.set("APIKey", apiKey);
+    const callback = callbackOverride ?? callbackUrl;
+    if (callback) url.searchParams.set("CallBackURL", callback);
+    for (const [k, v] of Object.entries(params)) {
+      if (v !== undefined && v !== "") url.searchParams.set(k, v);
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+    try {
+      const res = await fetch(url.toString(), { signal: controller.signal });
+      const text = await res.text();
+      let parsed: unknown = text;
+      try {
+        parsed = JSON.parse(text);
+      } catch {
+        /* ClubKonnect can answer with plain text on errors */
+      }
+      if (!res.ok) {
+        throw new Error(
+          `Provider HTTP ${res.status}: ${typeof parsed === "string" ? parsed.slice(0, 180) : "error"}`,
+        );
+      }
+      return parsed;
+    } catch (err) {
+      if (err instanceof Error && err.name === "AbortError") {
+        throw new Error("Provider timed out. Your wallet was not charged.");
+      }
+      throw err;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+}
+
+const clubkonnect = new ClubKonnectProvider();
 
 const PROVIDERS: Record<string, VtuProvider> = {
   clubkonnect,
