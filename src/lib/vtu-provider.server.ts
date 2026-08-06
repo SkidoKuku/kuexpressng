@@ -355,7 +355,8 @@ const PROVIDERS: Record<string, VtuProvider> = {
 };
 
 /** Active provider for a service. Future providers register in PROVIDERS and can be routed here. */
-export function getProvider(): VtuProvider {
+export function getProvider(_service?: "airtime" | "data" | "electricity" | "cable" | "betting"): VtuProvider {
+  // Service is accepted so future providers can be routed per-service without call-site changes.
   const preferred = process.env["VTU_PROVIDER"] ?? "clubkonnect";
   return PROVIDERS[preferred] ?? clubkonnect;
 }
