@@ -152,3 +152,30 @@ export const getVtuStatus = createServerFn({ method: "GET" })
     const provider = getProvider();
     return { provider: provider.id, configured: provider.isConfigured() };
   });
+
+const querySchema = z.object({ reference: z.string().min(6).max(80) });
+
+/**
+ * One-shot reconciliation of a pending/processing purchase against the provider.
+ * Never polls in a loop — the caller decides when to re-check.
+ */
+export const queryVtuTransaction = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => querySchema.parse(d))
+  .handler(async ({ data, context }) => {
+    const { data: row, error } = await context.supabase
+      .from("vtu_transactions")
+      .select("id, status, reference")
+      .eq("user_id", context.userId)
+      .eq("reference", data.reference)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!row) throw new Error("Transaction not found");
+    if (row.status === "success" || row.status === "failed" || row.status === "refunded") {
+      return { status: row.status, provider_reference: null, message: null as string | null };
+    }
+
+    const { syncVtuTransactionStatus } = await import("@/lib/vtu.server");
+    return syncVtuTransactionStatus(row.id, data.reference, context.userId);
+  });
+
