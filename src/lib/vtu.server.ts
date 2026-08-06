@@ -47,7 +47,7 @@ export async function runVtuPurchase(
   req: PurchaseRequest,
   userId: string,
 ): Promise<PurchaseOutcome> {
-  const provider = getProvider();
+  const provider = getProvider(req.service);
   if (!provider.isConfigured()) {
     throw new Error("VTU service is not configured yet. Please try again later.");
   }
