@@ -245,3 +245,63 @@ async function refundWallet(
   }
   return (data as { id?: string } | null)?.id ?? null;
 }
+
+/**
+ * One-shot status reconciliation for a pending/processing purchase.
+ * Refunds the wallet if the provider reports a terminal failure.
+ */
+export async function syncVtuTransactionStatus(
+  txId: string,
+  reference: string,
+  userId: string,
+): Promise<{ status: string; provider_reference: string | null; message: string | null }> {
+  const provider = getProvider();
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data: row } = await supabaseAdmin
+    .from("vtu_transactions")
+    .select("amount_kobo, service, status, refund_tx_id")
+    .eq("id", txId)
+    .single();
+
+  let result;
+  try {
+    result = await provider.queryByReference(reference);
+  } catch (err) {
+    return {
+      status: row?.status ?? "processing",
+      provider_reference: null,
+      message: err instanceof Error ? err.message : "Could not reach the provider",
+    };
+  }
+
+  if (result.status === "failed") {
+    const refund =
+      row && !row.refund_tx_id
+        ? await refundWallet(userId, row.amount_kobo, reference, row.service)
+        : (row?.refund_tx_id ?? null);
+    await updateTx(txId, {
+      status: "refunded",
+      provider_reference: result.providerReference,
+      response_payload: safeJson(result.raw),
+      error_message: result.errorMessage,
+      refund_tx_id: refund,
+    });
+    return {
+      status: "refunded",
+      provider_reference: result.providerReference,
+      message: result.errorMessage ?? "Purchase failed — your wallet was refunded.",
+    };
+  }
+
+  const status = result.status === "success" ? "success" : "processing";
+  await updateTx(txId, {
+    status,
+    provider_reference: result.providerReference,
+    response_payload: safeJson(result.raw),
+  });
+  return {
+    status,
+    provider_reference: result.providerReference,
+    message: status === "success" ? "Purchase successful" : "Still processing with the provider.",
+  };
+}
