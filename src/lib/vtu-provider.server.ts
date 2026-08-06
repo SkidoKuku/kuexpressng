@@ -138,9 +138,7 @@ function interpret(raw: unknown): ProviderResult {
     errorMessage:
       CK_ERROR_MESSAGES[errorKey] ??
       CK_ERROR_MESSAGES[statusText] ??
-      errorText ||
-      statusText ||
-      "Provider rejected the request",
+      (errorText || statusText || "Provider rejected the request"),
   };
 }
 
