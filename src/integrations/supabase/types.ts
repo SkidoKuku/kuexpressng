@@ -361,6 +361,9 @@ export type Database = {
           amount_kobo: number
           channel: string | null
           created_at: string
+          credited_via: string | null
+          currency: string | null
+          gateway_response: string | null
           id: string
           metadata: Json
           paystack_id: number | null
@@ -368,12 +371,16 @@ export type Database = {
           status: string
           updated_at: string
           user_id: string
+          verified_at: string | null
           wallet_tx_id: string | null
         }
         Insert: {
           amount_kobo: number
           channel?: string | null
           created_at?: string
+          credited_via?: string | null
+          currency?: string | null
+          gateway_response?: string | null
           id?: string
           metadata?: Json
           paystack_id?: number | null
@@ -381,12 +388,16 @@ export type Database = {
           status?: string
           updated_at?: string
           user_id: string
+          verified_at?: string | null
           wallet_tx_id?: string | null
         }
         Update: {
           amount_kobo?: number
           channel?: string | null
           created_at?: string
+          credited_via?: string | null
+          currency?: string | null
+          gateway_response?: string | null
           id?: string
           metadata?: Json
           paystack_id?: number | null
@@ -394,6 +405,7 @@ export type Database = {
           status?: string
           updated_at?: string
           user_id?: string
+          verified_at?: string | null
           wallet_tx_id?: string | null
         }
         Relationships: [
@@ -929,6 +941,18 @@ export type Database = {
           _user_id: string
         }
         Returns: boolean
+      }
+      paystack_credit_wallet: {
+        Args: {
+          _channel: string
+          _currency: string
+          _gateway_response: string
+          _paid_amount_kobo: number
+          _paystack_id: number
+          _reference: string
+          _source: string
+        }
+        Returns: Json
       }
       place_order_from_cart: {
         Args: {
