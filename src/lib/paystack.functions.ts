@@ -62,61 +62,53 @@ export const initPaystackFunding = createServerFn({ method: "POST" })
 
 const verifySchema = z.object({ reference: z.string().min(4).max(120) });
 
+/**
+ * Verify + credit a funding reference. Idempotent: safe to call repeatedly
+ * (callback retries, manual "I paid but no balance" recovery).
+ */
 export const verifyPaystackFunding = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => verifySchema.parse(d))
   .handler(async ({ data, context }) => {
-    const secret = process.env.PAYSTACK_SECRET_KEY;
-    if (!secret) throw new Error("Paystack is not configured");
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-
-    // Load intent
-    const { data: intent, error: intentErr } = await supabaseAdmin
-      .from("paystack_transactions").select("*").eq("reference", data.reference).maybeSingle();
-    if (intentErr) throw new Error(intentErr.message);
-    if (!intent) throw new Error("Unknown reference");
-    if (intent.user_id !== context.userId) throw new Error("Forbidden");
-    if (intent.status === "success") {
-      return { status: "success", already: true, amount_kobo: intent.amount_kobo };
-    }
-
-    const res = await fetch(`${PAYSTACK_BASE}/transaction/verify/${encodeURIComponent(data.reference)}`, {
-      headers: { Authorization: `Bearer ${secret}` },
-    });
-    const json = await res.json();
-    if (!res.ok || !json.status) throw new Error(json.message || "Verification failed");
-    const tx = json.data;
-
-    if (tx.status !== "success") {
-      await supabaseAdmin.from("paystack_transactions")
-        .update({ status: tx.status || "failed", channel: tx.channel, paystack_id: tx.id })
-        .eq("reference", data.reference);
-      return { status: tx.status, already: false };
-    }
-
-    if (Number(tx.amount) !== Number(intent.amount_kobo)) {
-      const meta = (intent.metadata && typeof intent.metadata === "object" ? intent.metadata : {}) as Record<string, unknown>;
-      await supabaseAdmin.from("paystack_transactions")
-        .update({ status: "failed", metadata: { ...meta, reason: "amount_mismatch" } })
-        .eq("reference", data.reference);
-      throw new Error("Amount mismatch");
-    }
-
-    // Credit wallet atomically
-    const { data: wtx, error: wErr } = await supabaseAdmin.rpc("wallet_transact", {
-      _user_id: context.userId,
-      _type: "credit",
-      _category: "funding",
-      _amount_kobo: intent.amount_kobo,
-      _title: "Wallet funding (Paystack)",
-      _description: `Paystack ref ${data.reference}`,
-      _metadata: { provider: "paystack", reference: data.reference, channel: tx.channel },
-    });
-    if (wErr) throw new Error(wErr.message);
-
-    await supabaseAdmin.from("paystack_transactions")
-      .update({ status: "success", channel: tx.channel, paystack_id: tx.id, wallet_tx_id: (wtx as any)?.id })
-      .eq("reference", data.reference);
-
-    return { status: "success", already: false, amount_kobo: intent.amount_kobo };
+    const { settlePaystackReference } = await import("@/lib/paystack.server");
+    const r = await settlePaystackReference(data.reference, "callback", context.userId);
+    return {
+      status: r.status,
+      credited: r.credited,
+      already: r.already,
+      amount_kobo: r.amount_kobo,
+      message: r.message,
+    };
   });
+
+/**
+ * Reconciliation: re-check every non-final funding attempt for the caller and
+ * credit any that Paystack confirms as paid.
+ */
+export const recoverPaystackFunding = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { settlePaystackReference } = await import("@/lib/paystack.server");
+
+    const { data: rows, error } = await supabaseAdmin
+      .from("paystack_transactions")
+      .select("reference")
+      .eq("user_id", context.userId)
+      .eq("status", "pending")
+      .order("created_at", { ascending: false })
+      .limit(10);
+    if (error) throw new Error("Could not load your pending payments.");
+
+    let credited = 0;
+    for (const row of rows ?? []) {
+      try {
+        const r = await settlePaystackReference(row.reference, "recovery", context.userId);
+        if (r.credited && !r.already) credited += 1;
+      } catch (e) {
+        console.error("[paystack] recovery failed", { reference: row.reference, error: (e as Error).message });
+      }
+    }
+    return { checked: rows?.length ?? 0, credited };
+  });
+
