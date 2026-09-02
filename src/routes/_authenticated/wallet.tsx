@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { getWalletSummary, transferToWallet, lookupWallet } from "@/lib/wallet.functions";
-import { initPaystackFunding } from "@/lib/paystack.functions";
+import { initPaystackFunding, recoverPaystackFunding } from "@/lib/paystack.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { toast } from "sonner";
@@ -27,6 +27,7 @@ function WalletPage() {
   const qc = useQueryClient();
   const fetchSummary = useServerFn(getWalletSummary);
   const initPaystack = useServerFn(initPaystackFunding);
+  const recoverFunding = useServerFn(recoverPaystackFunding);
 
   const { data, isLoading, refetch } = useQuery({
     queryKey: ["wallet-summary"],
