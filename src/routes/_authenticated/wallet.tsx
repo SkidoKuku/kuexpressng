@@ -60,6 +60,22 @@ function WalletPage() {
     onError: (e: Error) => toast.error(e.message),
   });
 
+  const recoverMut = useMutation({
+    mutationFn: () => recoverFunding({}),
+    onSuccess: async (r) => {
+      if (r.credited > 0) {
+        toast.success(`${r.credited} payment(s) confirmed — wallet credited.`);
+        await qc.invalidateQueries();
+      } else if (r.checked === 0) {
+        toast.info("No pending payments to re-check.");
+      } else {
+        toast.info("No confirmed payments found yet. Try again shortly.");
+      }
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+
   const balance = (data?.balance_kobo ?? 0) / 100;
   const credits = (data?.transactions ?? []).filter((t) => t.type === "credit").reduce((s, t) => s + t.amount_kobo, 0) / 100;
   const debits = (data?.transactions ?? []).filter((t) => t.type === "debit").reduce((s, t) => s + t.amount_kobo, 0) / 100;
