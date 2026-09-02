@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { getWalletSummary, transferToWallet, lookupWallet } from "@/lib/wallet.functions";
-import { initPaystackFunding } from "@/lib/paystack.functions";
+import { initPaystackFunding, recoverPaystackFunding } from "@/lib/paystack.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { toast } from "sonner";
@@ -27,6 +27,7 @@ function WalletPage() {
   const qc = useQueryClient();
   const fetchSummary = useServerFn(getWalletSummary);
   const initPaystack = useServerFn(initPaystackFunding);
+  const recoverFunding = useServerFn(recoverPaystackFunding);
 
   const { data, isLoading, refetch } = useQuery({
     queryKey: ["wallet-summary"],
@@ -59,6 +60,22 @@ function WalletPage() {
     },
     onError: (e: Error) => toast.error(e.message),
   });
+
+  const recoverMut = useMutation({
+    mutationFn: () => recoverFunding({}),
+    onSuccess: async (r) => {
+      if (r.credited > 0) {
+        toast.success(`${r.credited} payment(s) confirmed — wallet credited.`);
+        await qc.invalidateQueries();
+      } else if (r.checked === 0) {
+        toast.info("No pending payments to re-check.");
+      } else {
+        toast.info("No confirmed payments found yet. Try again shortly.");
+      }
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
 
   const balance = (data?.balance_kobo ?? 0) / 100;
   const credits = (data?.transactions ?? []).filter((t) => t.type === "credit").reduce((s, t) => s + t.amount_kobo, 0) / 100;
@@ -132,7 +149,15 @@ function WalletPage() {
             {fundMut.isPending ? <Loader2 size={14} className="animate-spin" /> : <CreditCard size={14} />}
             Pay {formatNaira(amount)} with Paystack
           </button>
+          <button
+            onClick={() => recoverMut.mutate()}
+            disabled={recoverMut.isPending}
+            className="mt-2 w-full rounded-full border border-input py-2.5 text-xs font-medium text-muted-foreground hover:text-foreground disabled:opacity-50"
+          >
+            {recoverMut.isPending ? "Checking your payments…" : "Paid but balance not updated? Re-check"}
+          </button>
         </div>
+
 
         <div className="mt-6">
           <h2 className="font-semibold mb-3">Pay with wallet</h2>

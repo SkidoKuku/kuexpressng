@@ -41,26 +41,26 @@ function CallbackPage() {
       }
       if (cancelled) return;
 
-      // Paystack can still be settling the charge — retry verification a few
-      // times before giving up so the balance always lands.
+      // Paystack (or the webhook) can still be settling the charge — retry a
+      // few times before giving up so the balance always lands.
       let lastErr = "";
       for (let attempt = 0; attempt < 6; attempt++) {
         try {
-          const r: any = await verify({ data: { reference: ref } });
+          const r = await verify({ data: { reference: ref } });
           if (cancelled) return;
-          if (r.status === "success") {
+          if (r.credited) {
             setState("success");
-            setMsg(r.already ? "Payment already confirmed." : "Wallet funded successfully.");
+            setMsg(r.message);
             await qc.invalidateQueries();
             await qc.refetchQueries({ queryKey: ["wallet-summary"], type: "all" });
             return;
           }
-          if (r.status === "failed" || r.status === "abandoned" || r.status === "reversed") {
+          if (["failed", "abandoned", "reversed", "rejected"].includes(r.status)) {
             setState("failed");
-            setMsg(`Payment ${r.status}.`);
+            setMsg(r.message);
             return;
           }
-          lastErr = `Payment is still ${r.status}.`;
+          lastErr = r.message;
         } catch (e: any) {
           lastErr = e?.message ?? "Verification failed";
         }
@@ -70,6 +70,7 @@ function CallbackPage() {
       }
       setState("failed");
       setMsg(`${lastErr} If you were debited, your balance will update shortly.`);
+
     })();
     return () => { cancelled = true; };
   }, [ref]);

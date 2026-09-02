@@ -179,10 +179,11 @@ export async function settlePaystackReference(
   const { data: rpc, error: rpcErr } = await supabaseAdmin.rpc("paystack_credit_wallet", {
     _reference: reference,
     _paid_amount_kobo: charge.amount,
-    _currency: charge.currency,
-    _channel: charge.channel,
-    _paystack_id: charge.id,
-    _gateway_response: charge.gateway_response,
+    _currency: charge.currency ?? "NGN",
+    _channel: charge.channel ?? "unknown",
+    _paystack_id: charge.id ?? 0,
+    _gateway_response: charge.gateway_response ?? "",
+
     _source: source,
   });
 
