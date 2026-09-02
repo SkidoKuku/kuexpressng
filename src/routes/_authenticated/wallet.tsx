@@ -132,7 +132,15 @@ function WalletPage() {
             {fundMut.isPending ? <Loader2 size={14} className="animate-spin" /> : <CreditCard size={14} />}
             Pay {formatNaira(amount)} with Paystack
           </button>
+          <button
+            onClick={() => recoverMut.mutate()}
+            disabled={recoverMut.isPending}
+            className="mt-2 w-full rounded-full border border-input py-2.5 text-xs font-medium text-muted-foreground hover:text-foreground disabled:opacity-50"
+          >
+            {recoverMut.isPending ? "Checking your payments…" : "Paid but balance not updated? Re-check"}
+          </button>
         </div>
+
 
         <div className="mt-6">
           <h2 className="font-semibold mb-3">Pay with wallet</h2>
