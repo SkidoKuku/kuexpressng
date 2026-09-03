@@ -35,6 +35,21 @@ export const initPaystackFunding = createServerFn({ method: "POST" })
     const proto = host.includes("localhost") ? "http" : "https";
     const callback = data.callback_url || `${proto}://${host}/wallet/paystack-callback`;
 
+    // Record the intent BEFORE the charge exists. If this write fails we must
+    // not send the user to Paystack, otherwise a real payment would arrive with
+    // no deposit record to credit against.
+    const { error: intentErr } = await supabaseAdmin.from("paystack_transactions").insert({
+      user_id: context.userId,
+      reference,
+      amount_kobo,
+      status: "pending",
+      metadata: { purpose: "wallet_funding" },
+    });
+    if (intentErr) {
+      console.error("[paystack] could not record deposit intent", { reference, error: intentErr.message });
+      throw new Error("Could not start this deposit. Please try again.");
+    }
+
     const res = await fetch(`${PAYSTACK_BASE}/transaction/initialize`, {
       method: "POST",
       headers: { Authorization: `Bearer ${secret}`, "Content-Type": "application/json" },
@@ -47,15 +62,18 @@ export const initPaystackFunding = createServerFn({ method: "POST" })
       }),
     });
     const json = await res.json();
-    if (!res.ok || !json.status) throw new Error(json.message || "Paystack init failed");
+    if (!res.ok || !json.status) {
+      await supabaseAdmin
+        .from("paystack_transactions")
+        .update({ status: "failed", gateway_response: String(json?.message ?? "init failed").slice(0, 300) })
+        .eq("reference", reference);
+      throw new Error(json.message || "Paystack init failed");
+    }
 
-    await supabaseAdmin.from("paystack_transactions").insert({
-      user_id: context.userId,
-      reference,
-      amount_kobo,
-      status: "pending",
-      metadata: { access_code: json.data.access_code },
-    });
+    await supabaseAdmin
+      .from("paystack_transactions")
+      .update({ metadata: { purpose: "wallet_funding", access_code: json.data.access_code } })
+      .eq("reference", reference);
 
     return { authorization_url: json.data.authorization_url as string, reference };
   });
