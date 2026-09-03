@@ -38,7 +38,24 @@ export type PaystackCharge = {
   channel: string | null;
   id: number | null;
   gateway_response: string | null;
+  /** Metadata we attached at initialization (user_id, purpose). */
+  metadata: Record<string, unknown>;
 };
+
+function toCharge(d: Record<string, unknown>, reference: string): PaystackCharge {
+  const meta = d["metadata"];
+  return {
+    status: String(d["status"] ?? "unknown"),
+    amount: Number(d["amount"] ?? 0),
+    reference: String(d["reference"] ?? reference),
+    currency: typeof d["currency"] === "string" ? d["currency"] : null,
+    channel: typeof d["channel"] === "string" ? d["channel"] : null,
+    id: typeof d["id"] === "number" ? d["id"] : null,
+    gateway_response:
+      typeof d["gateway_response"] === "string" ? d["gateway_response"].slice(0, 300) : null,
+    metadata: meta && typeof meta === "object" ? (meta as Record<string, unknown>) : {},
+  };
+}
 
 /** GET /transaction/verify/{reference} — returns the charge, never the raw payload. */
 export async function fetchPaystackCharge(reference: string): Promise<PaystackCharge> {
@@ -61,17 +78,23 @@ export async function fetchPaystackCharge(reference: string): Promise<PaystackCh
     throw new Error(json?.message || "Could not reach Paystack to verify this payment");
   }
 
-  const d = json.data;
-  return {
-    status: String(d["status"] ?? "unknown"),
-    amount: Number(d["amount"] ?? 0),
-    reference: String(d["reference"] ?? reference),
-    currency: typeof d["currency"] === "string" ? d["currency"] : null,
-    channel: typeof d["channel"] === "string" ? d["channel"] : null,
-    id: typeof d["id"] === "number" ? d["id"] : null,
-    gateway_response:
-      typeof d["gateway_response"] === "string" ? d["gateway_response"].slice(0, 300) : null,
-  };
+  return toCharge(json.data, reference);
+}
+
+/**
+ * Recent wallet-funding charges Paystack itself knows about, newest first.
+ * Used by reconciliation so a successful payment is still credited even when
+ * our own pending record is missing (init crash, dropped write, DB restore).
+ */
+export async function listRecentPaystackCharges(perPage = 50): Promise<PaystackCharge[]> {
+  const res = await fetch(`${PAYSTACK_BASE}/transaction?perPage=${perPage}`, {
+    headers: { Authorization: `Bearer ${secretKey()}` },
+  });
+  const json = (await res.json().catch(() => null)) as
+    | { status?: boolean; data?: Record<string, unknown>[] }
+    | null;
+  if (!res.ok || !json?.status || !Array.isArray(json.data)) return [];
+  return json.data.map((d) => toCharge(d, String(d["reference"] ?? "")));
 }
 
 type CreditRpcResult = {
@@ -98,27 +121,60 @@ export async function settlePaystackReference(
 ): Promise<SettleResult> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-  const { data: intent, error: intentErr } = await supabaseAdmin
-    .from("paystack_transactions")
-    .select("id, user_id, amount_kobo, status, wallet_tx_id")
-    .eq("reference", reference)
-    .maybeSingle();
+  const loadIntent = async () =>
+    supabaseAdmin
+      .from("paystack_transactions")
+      .select("id, user_id, amount_kobo, status, wallet_tx_id")
+      .eq("reference", reference)
+      .maybeSingle();
+
+  let { data: intent, error: intentErr } = await loadIntent();
 
   if (intentErr) {
     console.error("[paystack] intent lookup failed", { reference, source, error: intentErr.message });
     throw new Error("Could not load this payment. Please contact support.");
   }
+
+  // Self-heal: a genuinely paid wallet-funding charge must never be lost just
+  // because our own pending record is missing (init write dropped, restore…).
   if (!intent) {
-    console.warn("[paystack] unknown reference", { reference, source });
-    return {
-      status: "unknown",
-      credited: false,
-      already: false,
-      amount_kobo: null,
-      reason: "unknown_reference",
-      message: "We have no record of that payment reference.",
-    };
+    const probe = await fetchPaystackCharge(reference);
+    const metaUser = typeof probe.metadata["user_id"] === "string" ? (probe.metadata["user_id"] as string) : null;
+    const purpose = probe.metadata["purpose"];
+    const eligible =
+      probe.status === "success" &&
+      metaUser !== null &&
+      (purpose === undefined || purpose === "wallet_funding") &&
+      (!expectedUserId || metaUser === expectedUserId);
+
+    if (!eligible) {
+      console.warn("[paystack] unknown reference", { reference, source, charge_status: probe.status });
+      return {
+        status: probe.status === "success" ? "unknown" : probe.status,
+        credited: false,
+        already: false,
+        amount_kobo: null,
+        reason: "unknown_reference",
+        message: "We have no record of that payment reference.",
+      };
+    }
+
+    const { error: healErr } = await supabaseAdmin.from("paystack_transactions").insert({
+      user_id: metaUser,
+      reference,
+      amount_kobo: probe.amount,
+      status: "pending",
+      metadata: { recovered: true, source },
+    });
+    if (healErr && healErr.code !== "23505") {
+      console.error("[paystack] could not rebuild deposit record", { reference, source, error: healErr.message });
+      throw new Error("Could not load this payment. Please contact support.");
+    }
+    ({ data: intent, error: intentErr } = await loadIntent());
+    if (intentErr || !intent) throw new Error("Could not load this payment. Please contact support.");
+    console.info("[paystack] rebuilt missing deposit record", { reference, source, user_id: metaUser });
   }
+
   if (expectedUserId && intent.user_id !== expectedUserId) {
     console.warn("[paystack] reference/user mismatch", { reference, source });
     throw new Error("This payment does not belong to your account.");

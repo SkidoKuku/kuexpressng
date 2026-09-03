@@ -35,6 +35,21 @@ export const initPaystackFunding = createServerFn({ method: "POST" })
     const proto = host.includes("localhost") ? "http" : "https";
     const callback = data.callback_url || `${proto}://${host}/wallet/paystack-callback`;
 
+    // Record the intent BEFORE the charge exists. If this write fails we must
+    // not send the user to Paystack, otherwise a real payment would arrive with
+    // no deposit record to credit against.
+    const { error: intentErr } = await supabaseAdmin.from("paystack_transactions").insert({
+      user_id: context.userId,
+      reference,
+      amount_kobo,
+      status: "pending",
+      metadata: { purpose: "wallet_funding" },
+    });
+    if (intentErr) {
+      console.error("[paystack] could not record deposit intent", { reference, error: intentErr.message });
+      throw new Error("Could not start this deposit. Please try again.");
+    }
+
     const res = await fetch(`${PAYSTACK_BASE}/transaction/initialize`, {
       method: "POST",
       headers: { Authorization: `Bearer ${secret}`, "Content-Type": "application/json" },
@@ -47,15 +62,18 @@ export const initPaystackFunding = createServerFn({ method: "POST" })
       }),
     });
     const json = await res.json();
-    if (!res.ok || !json.status) throw new Error(json.message || "Paystack init failed");
+    if (!res.ok || !json.status) {
+      await supabaseAdmin
+        .from("paystack_transactions")
+        .update({ status: "failed", gateway_response: String(json?.message ?? "init failed").slice(0, 300) })
+        .eq("reference", reference);
+      throw new Error(json.message || "Paystack init failed");
+    }
 
-    await supabaseAdmin.from("paystack_transactions").insert({
-      user_id: context.userId,
-      reference,
-      amount_kobo,
-      status: "pending",
-      metadata: { access_code: json.data.access_code },
-    });
+    await supabaseAdmin
+      .from("paystack_transactions")
+      .update({ metadata: { purpose: "wallet_funding", access_code: json.data.access_code } })
+      .eq("reference", reference);
 
     return { authorization_url: json.data.authorization_url as string, reference };
   });
@@ -89,7 +107,7 @@ export const recoverPaystackFunding = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { settlePaystackReference } = await import("@/lib/paystack.server");
+    const { settlePaystackReference, listRecentPaystackCharges } = await import("@/lib/paystack.server");
 
     const { data: rows, error } = await supabaseAdmin
       .from("paystack_transactions")
@@ -100,15 +118,29 @@ export const recoverPaystackFunding = createServerFn({ method: "POST" })
       .limit(10);
     if (error) throw new Error("Could not load your pending payments.");
 
+    const references = new Set<string>((rows ?? []).map((r) => r.reference));
+
+    // Also sweep Paystack's own recent history for this user's paid deposits,
+    // covering charges we never managed to record locally.
+    try {
+      for (const charge of await listRecentPaystackCharges(50)) {
+        if (charge.status !== "success" || !charge.reference) continue;
+        if (charge.metadata["user_id"] !== context.userId) continue;
+        references.add(charge.reference);
+      }
+    } catch (e) {
+      console.error("[paystack] history sweep failed", { error: (e as Error).message });
+    }
+
     let credited = 0;
-    for (const row of rows ?? []) {
+    for (const reference of references) {
       try {
-        const r = await settlePaystackReference(row.reference, "recovery", context.userId);
+        const r = await settlePaystackReference(reference, "recovery", context.userId);
         if (r.credited && !r.already) credited += 1;
       } catch (e) {
-        console.error("[paystack] recovery failed", { reference: row.reference, error: (e as Error).message });
+        console.error("[paystack] recovery failed", { reference, error: (e as Error).message });
       }
     }
-    return { checked: rows?.length ?? 0, credited };
+    return { checked: references.size, credited };
   });
 

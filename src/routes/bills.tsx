@@ -57,8 +57,14 @@ function BillsPage() {
     onError: (e: Error) => toast.error(e.message),
   });
 
+  const REAL_VTU: string[] = ["airtime", "data", "electricity"];
+
   function handlePay() {
     if (!user) { navigate({ to: "/auth" }); return; }
+    if (REAL_VTU.includes(active)) {
+      navigate({ to: "/vtu", search: { service: active as "airtime" | "data" | "electricity" } });
+      return;
+    }
     if (!recipient.trim()) { toast.error("Enter recipient details"); return; }
     if (amount <= 0) { toast.error("Enter an amount"); return; }
     payMut.mutate();

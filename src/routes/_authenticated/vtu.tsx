@@ -17,12 +17,19 @@ import {
   VTU_NETWORKS,
   VTU_DISCOS,
   isValidPhone,
+  parseDataPlan,
+  DATA_BUCKETS,
+  type ParsedDataPlan,
   type VtuDisco,
   type VtuNetwork,
   type VtuService,
 } from "@/lib/vtu.shared";
 
 export const Route = createFileRoute("/_authenticated/vtu")({
+  validateSearch: (search: Record<string, unknown>): { service?: VtuService } => {
+    const s = search["service"];
+    return s === "airtime" || s === "data" || s === "electricity" ? { service: s } : {};
+  },
   head: () => ({
     meta: [
       { title: "Instant Recharge — Airtime, Data & Electricity | KuExpress" },
@@ -51,11 +58,13 @@ const SERVICE_TABS: { id: VtuService; label: string; icon: typeof Smartphone }[]
 
 function VtuPage() {
   const qc = useQueryClient();
-  const [service, setService] = useState<VtuService>("airtime");
+  const { service: initialService } = Route.useSearch();
+  const [service, setService] = useState<VtuService>(initialService ?? "airtime");
   const [network, setNetwork] = useState<VtuNetwork>("mtn");
   const [phone, setPhone] = useState("");
   const [amount, setAmount] = useState(1000);
   const [planCode, setPlanCode] = useState("");
+  const [bucket, setBucket] = useState<ParsedDataPlan["bucket"]>("monthly");
   const [disco, setDisco] = useState<VtuDisco>("eko");
   const [meterType, setMeterType] = useState<"prepaid" | "postpaid">("prepaid");
   const [meterNo, setMeterNo] = useState("");
@@ -78,7 +87,25 @@ function VtuPage() {
     queryFn: () => fetchPlans({ data: { network } }),
     enabled: service === "data",
   });
-  const plans = plansRes?.plans ?? [];
+  const plans = useMemo(
+    () => (plansRes?.plans ?? []).map(parseDataPlan),
+    [plansRes],
+  );
+
+  const availableBuckets = useMemo(
+    () => DATA_BUCKETS.filter((b) => plans.some((p) => p.bucket === b.id)),
+    [plans],
+  );
+  const activeBucket = availableBuckets.some((b) => b.id === bucket)
+    ? bucket
+    : (availableBuckets[0]?.id ?? "daily");
+  const bucketPlans = useMemo(
+    () =>
+      plans
+        .filter((p) => p.bucket === activeBucket)
+        .sort((a, b) => (a.amount_naira ?? 0) - (b.amount_naira ?? 0)),
+    [plans, activeBucket],
+  );
 
   const { data: history = [], isLoading: historyLoading } = useQuery({
     queryKey: ["vtu-history"],
@@ -230,19 +257,64 @@ function VtuPage() {
           {service === "data" && (
             <div>
               <label className="text-xs font-semibold text-muted-foreground">Data plan</label>
-              <select
-                value={planCode}
-                onChange={(e) => setPlanCode(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-input bg-background px-4 py-2.5 text-sm"
-              >
-                <option value="">{plansLoading ? "Loading plans…" : "Select a plan"}</option>
-                {plans.map((p) => (
-                  <option key={p.code} value={p.code}>
-                    {p.label}
-                    {p.amount_naira ? ` — ${formatNaira(p.amount_naira)}` : ""}
-                  </option>
+
+              <div className="mt-2 flex gap-2 overflow-x-auto pb-1">
+                {availableBuckets.map((b) => (
+                  <button
+                    key={b.id}
+                    onClick={() => setBucket(b.id)}
+                    className={`shrink-0 rounded-full px-4 py-1.5 text-xs font-semibold ${
+                      activeBucket === b.id ? "bg-primary text-primary-foreground" : "bg-muted"
+                    }`}
+                  >
+                    {b.label}
+                  </button>
                 ))}
-              </select>
+              </div>
+
+              {plansLoading && (
+                <div className="mt-3 grid grid-cols-2 md:grid-cols-3 gap-2">
+                  {[0, 1, 2, 3, 4, 5].map((i) => (
+                    <div key={i} className="h-20 rounded-2xl bg-muted animate-pulse" />
+                  ))}
+                </div>
+              )}
+
+              {!plansLoading && (
+                <div className="mt-3 grid grid-cols-2 md:grid-cols-3 gap-2">
+                  {bucketPlans.map((p) => {
+                    const sel = planCode === p.code;
+                    return (
+                      <button
+                        key={p.code}
+                        onClick={() => setPlanCode(p.code)}
+                        className={`rounded-2xl border p-3 text-left transition-colors ${
+                          sel
+                            ? "border-primary bg-primary-soft"
+                            : "border-border bg-background hover:border-primary"
+                        }`}
+                      >
+                        <div className={`text-base font-bold ${sel ? "text-primary" : ""}`}>
+                          {p.sizeLabel}
+                        </div>
+                        <div className="text-[11px] text-muted-foreground">{p.validityLabel}</div>
+                        <div className="mt-1 text-sm font-semibold">
+                          {p.amount_naira ? formatNaira(p.amount_naira) : "—"}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              {!plansLoading && bucketPlans.length === 0 && (
+                <p className="mt-3 text-xs text-muted-foreground">
+                  No {network.toUpperCase()} plans available in this category right now.
+                </p>
+              )}
+              {selectedPlan && (
+                <p className="mt-2 text-[11px] text-muted-foreground">{selectedPlan.label}</p>
+              )}
               {plansRes?.error && <p className="mt-1 text-xs text-destructive">{plansRes.error}</p>}
             </div>
           )}
