@@ -17,6 +17,9 @@ import {
   VTU_NETWORKS,
   VTU_DISCOS,
   isValidPhone,
+  parseDataPlan,
+  DATA_BUCKETS,
+  type ParsedDataPlan,
   type VtuDisco,
   type VtuNetwork,
   type VtuService,
@@ -56,6 +59,7 @@ function VtuPage() {
   const [phone, setPhone] = useState("");
   const [amount, setAmount] = useState(1000);
   const [planCode, setPlanCode] = useState("");
+  const [bucket, setBucket] = useState<ParsedDataPlan["bucket"]>("monthly");
   const [disco, setDisco] = useState<VtuDisco>("eko");
   const [meterType, setMeterType] = useState<"prepaid" | "postpaid">("prepaid");
   const [meterNo, setMeterNo] = useState("");
