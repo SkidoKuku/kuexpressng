@@ -259,7 +259,7 @@ function VtuPage() {
                     key={b.id}
                     onClick={() => setBucket(b.id)}
                     className={`shrink-0 rounded-full px-4 py-1.5 text-xs font-semibold ${
-                      bucket === b.id ? "bg-primary text-primary-foreground" : "bg-muted"
+                      activeBucket === b.id ? "bg-primary text-primary-foreground" : "bg-muted"
                     }`}
                   >
                     {b.label}
