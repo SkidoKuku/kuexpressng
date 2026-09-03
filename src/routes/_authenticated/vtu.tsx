@@ -78,7 +78,25 @@ function VtuPage() {
     queryFn: () => fetchPlans({ data: { network } }),
     enabled: service === "data",
   });
-  const plans = plansRes?.plans ?? [];
+  const plans = useMemo(
+    () => (plansRes?.plans ?? []).map(parseDataPlan),
+    [plansRes],
+  );
+
+  const availableBuckets = useMemo(
+    () => DATA_BUCKETS.filter((b) => plans.some((p) => p.bucket === b.id)),
+    [plans],
+  );
+  const activeBucket = availableBuckets.some((b) => b.id === bucket)
+    ? bucket
+    : (availableBuckets[0]?.id ?? "daily");
+  const bucketPlans = useMemo(
+    () =>
+      plans
+        .filter((p) => p.bucket === activeBucket)
+        .sort((a, b) => (a.amount_naira ?? 0) - (b.amount_naira ?? 0)),
+    [plans, activeBucket],
+  );
 
   const { data: history = [], isLoading: historyLoading } = useQuery({
     queryKey: ["vtu-history"],
