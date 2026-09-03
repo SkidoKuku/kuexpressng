@@ -38,7 +38,24 @@ export type PaystackCharge = {
   channel: string | null;
   id: number | null;
   gateway_response: string | null;
+  /** Metadata we attached at initialization (user_id, purpose). */
+  metadata: Record<string, unknown>;
 };
+
+function toCharge(d: Record<string, unknown>, reference: string): PaystackCharge {
+  const meta = d["metadata"];
+  return {
+    status: String(d["status"] ?? "unknown"),
+    amount: Number(d["amount"] ?? 0),
+    reference: String(d["reference"] ?? reference),
+    currency: typeof d["currency"] === "string" ? d["currency"] : null,
+    channel: typeof d["channel"] === "string" ? d["channel"] : null,
+    id: typeof d["id"] === "number" ? d["id"] : null,
+    gateway_response:
+      typeof d["gateway_response"] === "string" ? d["gateway_response"].slice(0, 300) : null,
+    metadata: meta && typeof meta === "object" ? (meta as Record<string, unknown>) : {},
+  };
+}
 
 /** GET /transaction/verify/{reference} — returns the charge, never the raw payload. */
 export async function fetchPaystackCharge(reference: string): Promise<PaystackCharge> {
@@ -61,17 +78,23 @@ export async function fetchPaystackCharge(reference: string): Promise<PaystackCh
     throw new Error(json?.message || "Could not reach Paystack to verify this payment");
   }
 
-  const d = json.data;
-  return {
-    status: String(d["status"] ?? "unknown"),
-    amount: Number(d["amount"] ?? 0),
-    reference: String(d["reference"] ?? reference),
-    currency: typeof d["currency"] === "string" ? d["currency"] : null,
-    channel: typeof d["channel"] === "string" ? d["channel"] : null,
-    id: typeof d["id"] === "number" ? d["id"] : null,
-    gateway_response:
-      typeof d["gateway_response"] === "string" ? d["gateway_response"].slice(0, 300) : null,
-  };
+  return toCharge(json.data, reference);
+}
+
+/**
+ * Recent wallet-funding charges Paystack itself knows about, newest first.
+ * Used by reconciliation so a successful payment is still credited even when
+ * our own pending record is missing (init crash, dropped write, DB restore).
+ */
+export async function listRecentPaystackCharges(perPage = 50): Promise<PaystackCharge[]> {
+  const res = await fetch(`${PAYSTACK_BASE}/transaction?perPage=${perPage}`, {
+    headers: { Authorization: `Bearer ${secretKey()}` },
+  });
+  const json = (await res.json().catch(() => null)) as
+    | { status?: boolean; data?: Record<string, unknown>[] }
+    | null;
+  if (!res.ok || !json?.status || !Array.isArray(json.data)) return [];
+  return json.data.map((d) => toCharge(d, String(d["reference"] ?? "")));
 }
 
 type CreditRpcResult = {
