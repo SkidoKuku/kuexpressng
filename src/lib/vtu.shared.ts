@@ -85,3 +85,58 @@ export function normalizePhone(input: string): string {
 export function isValidPhone(input: string): boolean {
   return /^0[789][01]\d{8}$/.test(normalizePhone(input));
 }
+
+/** Data plan parsed for display: size in GB/MB, validity and duration bucket. */
+export type ParsedDataPlan = VtuDataPlan & {
+  sizeLabel: string;
+  validityLabel: string;
+  days: number | null;
+  bucket: "daily" | "weekly" | "monthly" | "other";
+};
+
+export const DATA_BUCKETS: { id: ParsedDataPlan["bucket"]; label: string }[] = [
+  { id: "daily", label: "Daily" },
+  { id: "weekly", label: "Weekly" },
+  { id: "monthly", label: "Monthly" },
+  { id: "other", label: "Extra" },
+];
+
+/**
+ * Turn a provider plan label ("MTN 1.5GB 30 days", "500MB - 1 Day") into the
+ * size / validity pieces the UI shows, Opay-style.
+ */
+export function parseDataPlan(plan: VtuDataPlan): ParsedDataPlan {
+  const label = plan.label.replace(/\s+/g, " ").trim();
+
+  const size = label.match(/(\d+(?:\.\d+)?)\s*(TB|GB|MB)/i);
+  const sizeLabel = size ? `${Number(size[1])}${size[2]!.toUpperCase()}` : label.slice(0, 14);
+
+  let days: number | null = null;
+  const dayMatch = label.match(/(\d+)\s*(day|days|d)\b/i);
+  const weekMatch = label.match(/(\d+)\s*(week|weeks)\b/i);
+  const monthMatch = label.match(/(\d+)\s*(month|months|mth)\b/i);
+  const yearMatch = label.match(/(\d+)\s*(year|years|yr)\b/i);
+  if (dayMatch) days = Number(dayMatch[1]);
+  else if (weekMatch) days = Number(weekMatch[1]) * 7;
+  else if (monthMatch) days = Number(monthMatch[1]) * 30;
+  else if (yearMatch) days = Number(yearMatch[1]) * 365;
+  else if (/weekly/i.test(label)) days = 7;
+  else if (/monthly/i.test(label)) days = 30;
+  else if (/daily/i.test(label)) days = 1;
+
+  const validityLabel =
+    days === null
+      ? "Validity varies"
+      : days === 1
+        ? "1 day"
+        : days % 365 === 0
+          ? `${days / 365} year${days > 365 ? "s" : ""}`
+          : days % 30 === 0
+            ? `${days / 30} month${days > 30 ? "s" : ""}`
+            : `${days} days`;
+
+  const bucket: ParsedDataPlan["bucket"] =
+    days === null ? "other" : days <= 3 ? "daily" : days <= 14 ? "weekly" : days <= 60 ? "monthly" : "other";
+
+  return { ...plan, sizeLabel, validityLabel, days, bucket };
+}
