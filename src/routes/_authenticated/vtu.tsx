@@ -26,6 +26,10 @@ import {
 } from "@/lib/vtu.shared";
 
 export const Route = createFileRoute("/_authenticated/vtu")({
+  validateSearch: (search: Record<string, unknown>): { service?: VtuService } => {
+    const s = search["service"];
+    return s === "airtime" || s === "data" || s === "electricity" ? { service: s } : {};
+  },
   head: () => ({
     meta: [
       { title: "Instant Recharge — Airtime, Data & Electricity | KuExpress" },
@@ -54,7 +58,8 @@ const SERVICE_TABS: { id: VtuService; label: string; icon: typeof Smartphone }[]
 
 function VtuPage() {
   const qc = useQueryClient();
-  const [service, setService] = useState<VtuService>("airtime");
+  const { service: initialService } = Route.useSearch();
+  const [service, setService] = useState<VtuService>(initialService ?? "airtime");
   const [network, setNetwork] = useState<VtuNetwork>("mtn");
   const [phone, setPhone] = useState("");
   const [amount, setAmount] = useState(1000);
