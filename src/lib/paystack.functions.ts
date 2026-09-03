@@ -107,7 +107,7 @@ export const recoverPaystackFunding = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { settlePaystackReference } = await import("@/lib/paystack.server");
+    const { settlePaystackReference, listRecentPaystackCharges } = await import("@/lib/paystack.server");
 
     const { data: rows, error } = await supabaseAdmin
       .from("paystack_transactions")
@@ -118,15 +118,29 @@ export const recoverPaystackFunding = createServerFn({ method: "POST" })
       .limit(10);
     if (error) throw new Error("Could not load your pending payments.");
 
+    const references = new Set<string>((rows ?? []).map((r) => r.reference));
+
+    // Also sweep Paystack's own recent history for this user's paid deposits,
+    // covering charges we never managed to record locally.
+    try {
+      for (const charge of await listRecentPaystackCharges(50)) {
+        if (charge.status !== "success" || !charge.reference) continue;
+        if (charge.metadata["user_id"] !== context.userId) continue;
+        references.add(charge.reference);
+      }
+    } catch (e) {
+      console.error("[paystack] history sweep failed", { error: (e as Error).message });
+    }
+
     let credited = 0;
-    for (const row of rows ?? []) {
+    for (const reference of references) {
       try {
-        const r = await settlePaystackReference(row.reference, "recovery", context.userId);
+        const r = await settlePaystackReference(reference, "recovery", context.userId);
         if (r.credited && !r.already) credited += 1;
       } catch (e) {
-        console.error("[paystack] recovery failed", { reference: row.reference, error: (e as Error).message });
+        console.error("[paystack] recovery failed", { reference, error: (e as Error).message });
       }
     }
-    return { checked: rows?.length ?? 0, credited };
+    return { checked: references.size, credited };
   });
 
