@@ -164,6 +164,177 @@ export type Database = {
         }
         Relationships: []
       }
+      bill_coupon_redemptions: {
+        Row: {
+          coupon_id: string
+          created_at: string
+          discount_kobo: number
+          id: string
+          status: string
+          user_id: string
+          voided_at: string | null
+          vtu_transaction_id: string | null
+        }
+        Insert: {
+          coupon_id: string
+          created_at?: string
+          discount_kobo: number
+          id?: string
+          status?: string
+          user_id: string
+          voided_at?: string | null
+          vtu_transaction_id?: string | null
+        }
+        Update: {
+          coupon_id?: string
+          created_at?: string
+          discount_kobo?: number
+          id?: string
+          status?: string
+          user_id?: string
+          voided_at?: string | null
+          vtu_transaction_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bill_coupon_redemptions_coupon_id_fkey"
+            columns: ["coupon_id"]
+            isOneToOne: false
+            referencedRelation: "bill_coupons"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "bill_coupon_redemptions_vtu_transaction_id_fkey"
+            columns: ["vtu_transaction_id"]
+            isOneToOne: true
+            referencedRelation: "vtu_transactions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      bill_coupons: {
+        Row: {
+          code: string
+          created_at: string
+          description: string | null
+          discount_type: string
+          discount_value: number
+          expires_at: string | null
+          id: string
+          is_active: boolean
+          max_discount_kobo: number | null
+          min_spend_kobo: number
+          network_scope: string | null
+          per_user_limit: number
+          service_scope: string | null
+          starts_at: string
+          updated_at: string
+          usage_limit: number | null
+        }
+        Insert: {
+          code: string
+          created_at?: string
+          description?: string | null
+          discount_type: string
+          discount_value: number
+          expires_at?: string | null
+          id?: string
+          is_active?: boolean
+          max_discount_kobo?: number | null
+          min_spend_kobo?: number
+          network_scope?: string | null
+          per_user_limit?: number
+          service_scope?: string | null
+          starts_at?: string
+          updated_at?: string
+          usage_limit?: number | null
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          description?: string | null
+          discount_type?: string
+          discount_value?: number
+          expires_at?: string | null
+          id?: string
+          is_active?: boolean
+          max_discount_kobo?: number | null
+          min_spend_kobo?: number
+          network_scope?: string | null
+          per_user_limit?: number
+          service_scope?: string | null
+          starts_at?: string
+          updated_at?: string
+          usage_limit?: number | null
+        }
+        Relationships: []
+      }
+      bill_pricing: {
+        Row: {
+          cost_price_kobo: number | null
+          created_at: string
+          discount_percent: number
+          id: string
+          is_active: boolean
+          label: string
+          max_amount_kobo: number | null
+          metadata: Json
+          min_amount_kobo: number | null
+          network: string
+          plan_code: string | null
+          preset_amount_kobo: number | null
+          provider: string
+          sell_price_kobo: number | null
+          service: string
+          size_label: string | null
+          sort_order: number
+          updated_at: string
+          validity_label: string | null
+        }
+        Insert: {
+          cost_price_kobo?: number | null
+          created_at?: string
+          discount_percent?: number
+          id?: string
+          is_active?: boolean
+          label: string
+          max_amount_kobo?: number | null
+          metadata?: Json
+          min_amount_kobo?: number | null
+          network: string
+          plan_code?: string | null
+          preset_amount_kobo?: number | null
+          provider?: string
+          sell_price_kobo?: number | null
+          service: string
+          size_label?: string | null
+          sort_order?: number
+          updated_at?: string
+          validity_label?: string | null
+        }
+        Update: {
+          cost_price_kobo?: number | null
+          created_at?: string
+          discount_percent?: number
+          id?: string
+          is_active?: boolean
+          label?: string
+          max_amount_kobo?: number | null
+          metadata?: Json
+          min_amount_kobo?: number | null
+          network?: string
+          plan_code?: string | null
+          preset_amount_kobo?: number | null
+          provider?: string
+          sell_price_kobo?: number | null
+          service?: string
+          size_label?: string | null
+          sort_order?: number
+          updated_at?: string
+          validity_label?: string | null
+        }
+        Relationships: []
+      }
       cart_items: {
         Row: {
           created_at: string
@@ -708,10 +879,15 @@ export type Database = {
       vtu_transactions: {
         Row: {
           amount_kobo: number
+          charged_amount_kobo: number | null
+          coupon_id: string | null
           created_at: string
+          discount_kobo: number
           error_message: string | null
           id: string
           network: string | null
+          original_amount_kobo: number | null
+          pricing_id: string | null
           provider: string
           provider_reference: string | null
           recipient: string
@@ -727,10 +903,15 @@ export type Database = {
         }
         Insert: {
           amount_kobo: number
+          charged_amount_kobo?: number | null
+          coupon_id?: string | null
           created_at?: string
+          discount_kobo?: number
           error_message?: string | null
           id?: string
           network?: string | null
+          original_amount_kobo?: number | null
+          pricing_id?: string | null
           provider?: string
           provider_reference?: string | null
           recipient: string
@@ -746,10 +927,15 @@ export type Database = {
         }
         Update: {
           amount_kobo?: number
+          charged_amount_kobo?: number | null
+          coupon_id?: string | null
           created_at?: string
+          discount_kobo?: number
           error_message?: string | null
           id?: string
           network?: string | null
+          original_amount_kobo?: number | null
+          pricing_id?: string | null
           provider?: string
           provider_reference?: string | null
           recipient?: string
@@ -764,6 +950,20 @@ export type Database = {
           wallet_tx_id?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "vtu_transactions_coupon_id_fkey"
+            columns: ["coupon_id"]
+            isOneToOne: false
+            referencedRelation: "bill_coupons"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vtu_transactions_pricing_id_fkey"
+            columns: ["pricing_id"]
+            isOneToOne: false
+            referencedRelation: "bill_pricing"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "vtu_transactions_refund_tx_id_fkey"
             columns: ["refund_tx_id"]
@@ -991,6 +1191,20 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      preview_bill_coupon: {
+        Args: {
+          _amount_kobo: number
+          _code: string
+          _network: string
+          _service: string
+          _user_id: string
+        }
+        Returns: Json
+      }
+      refund_bill_purchase: {
+        Args: { _reason: string; _transaction_id: string }
+        Returns: Json
+      }
       release_due_pending_payouts: { Args: never; Returns: number }
       release_pending_payout: {
         Args: { _payout_id: string; _reason?: string }
@@ -1017,6 +1231,22 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      start_bill_purchase: {
+        Args: {
+          _coupon_code: string
+          _network: string
+          _pricing_id: string
+          _provider: string
+          _recipient: string
+          _reference: string
+          _request_payload: Json
+          _requested_amount_kobo: number
+          _service: string
+          _title: string
+          _user_id: string
+        }
+        Returns: Json
       }
       wallet_transact: {
         Args: {

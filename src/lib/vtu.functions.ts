@@ -23,6 +23,8 @@ const purchaseSchema = z.discriminatedUnion("service", [
     network: networkEnum,
     recipient: z.string().min(10).max(20),
     amount_naira: z.number().int().min(50).max(50_000),
+    pricing_id: z.string().uuid(),
+    coupon_code: z.string().max(40).optional(),
   }),
   z.object({
     service: z.literal("data"),
@@ -30,6 +32,8 @@ const purchaseSchema = z.discriminatedUnion("service", [
     recipient: z.string().min(10).max(20),
     plan_code: z.string().min(1).max(60),
     amount_naira: z.number().int().min(50).max(100_000),
+    pricing_id: z.string().uuid(),
+    coupon_code: z.string().max(40).optional(),
   }),
   z.object({
     service: z.literal("electricity"),
@@ -37,6 +41,7 @@ const purchaseSchema = z.discriminatedUnion("service", [
     meter_type: z.enum(["prepaid", "postpaid"]),
     recipient: z.string().min(6).max(30),
     amount_naira: z.number().int().min(500).max(500_000),
+    coupon_code: z.string().max(40).optional(),
   }),
 ]);
 
@@ -53,17 +58,17 @@ const plansSchema = z.object({ network: networkEnum });
 export const listVtuDataPlans = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => plansSchema.parse(d))
-  .handler(async ({ data }) => {
-    const { getProvider } = await import("@/lib/vtu-provider.server");
-    try {
-      return {
-        plans: await getProvider().listDataPlans(data.network),
-        error: null as string | null,
-      };
-    } catch (err) {
-      console.error("[vtu] listDataPlans failed", err);
-      return { plans: [], error: err instanceof Error ? err.message : "Could not load data plans" };
-    }
+  .handler(async ({ data, context }) => {
+    const { data: rows, error } = await context.supabase
+      .from("bill_pricing")
+      .select("id,plan_code,label,sell_price_kobo")
+      .eq("service", "data").eq("network", data.network).eq("is_active", true)
+      .order("sort_order");
+    if (error) return { plans: [], error: error.message };
+    return {
+      plans: (rows ?? []).map((row) => ({ id: row.id, code: row.plan_code ?? "", label: row.label, amount_naira: row.sell_price_kobo ? row.sell_price_kobo / 100 : null })),
+      error: null as string | null,
+    };
   });
 
 const meterSchema = z.object({ disco: discoEnum, meter_no: z.string().min(6).max(30) });
