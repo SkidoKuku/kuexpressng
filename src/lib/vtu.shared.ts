@@ -56,6 +56,7 @@ export type MeterType = "prepaid" | "postpaid";
 export type VtuStatus = "pending" | "processing" | "success" | "failed" | "refunded";
 
 export type VtuDataPlan = {
+  id?: string;
   /** Provider plan code — opaque to the frontend, passed straight back to the server. */
   code: string;
   label: string;

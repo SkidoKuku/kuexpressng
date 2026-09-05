@@ -159,6 +159,15 @@ export async function settlePaystackReference(
       };
     }
 
+    const [{ data: authUser }, { data: wallet }] = await Promise.all([
+      supabaseAdmin.auth.admin.getUserById(metaUser),
+      supabaseAdmin.from("wallets").select("id").eq("user_id", metaUser).maybeSingle(),
+    ]);
+    if (!authUser.user || !wallet) {
+      console.error("[paystack] verified charge belongs to an unknown wallet", { reference, source });
+      throw new Error("This payment cannot be matched to an active wallet. Please contact support.");
+    }
+
     const { error: healErr } = await supabaseAdmin.from("paystack_transactions").insert({
       user_id: metaUser,
       reference,

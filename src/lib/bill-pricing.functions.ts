@@ -1,0 +1,156 @@
+import { createServerFn } from "@tanstack/react-start";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { z } from "zod";
+
+const serviceSchema = z.enum(["airtime", "data", "electricity"]);
+const networkSchema = z.enum(["mtn", "airtel", "glo", "9mobile"]);
+
+async function assertAdmin(context: { supabase: any; userId: string }) {
+  const { data, error } = await context.supabase.rpc("has_role", {
+    _user_id: context.userId,
+    _role: "admin",
+  });
+  if (error) throw new Error(error.message);
+  if (!data) throw new Error("Forbidden");
+}
+
+export const listBillPricing = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((value: unknown) => z.object({ service: serviceSchema, network: z.string().min(1) }).parse(value))
+  .handler(async ({ data, context }) => {
+    const { data: rows, error } = await context.supabase
+      .from("bill_pricing")
+      .select("id,service,network,plan_code,label,size_label,validity_label,preset_amount_kobo,sell_price_kobo,discount_percent,min_amount_kobo,max_amount_kobo,sort_order")
+      .eq("service", data.service)
+      .eq("network", data.network)
+      .eq("is_active", true)
+      .order("sort_order")
+      .order("sell_price_kobo");
+    if (error) throw new Error(error.message);
+    return rows ?? [];
+  });
+
+export const previewBillCoupon = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((value: unknown) => z.object({
+    code: z.string().trim().min(2).max(40),
+    service: serviceSchema,
+    network: z.string().min(1).max(40),
+    amount_kobo: z.number().int().positive(),
+  }).parse(value))
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: result, error } = await supabaseAdmin.rpc("preview_bill_coupon", {
+      _code: data.code,
+      _user_id: context.userId,
+      _service: data.service,
+      _network: data.network,
+      _amount_kobo: data.amount_kobo,
+    });
+    if (error) throw new Error(error.message);
+    return result as { ok: boolean; message: string; discount_kobo?: number; payable_kobo?: number; code?: string };
+  });
+
+const pricingRow = z.object({
+  id: z.string().uuid().optional(),
+  service: serviceSchema,
+  network: z.string().min(1).max(40),
+  plan_code: z.string().max(100).nullable().optional(),
+  label: z.string().min(1).max(160),
+  size_label: z.string().max(60).nullable().optional(),
+  validity_label: z.string().max(60).nullable().optional(),
+  preset_amount_kobo: z.number().int().positive().nullable().optional(),
+  cost_price_kobo: z.number().int().positive().nullable().optional(),
+  sell_price_kobo: z.number().int().positive().nullable().optional(),
+  discount_percent: z.number().min(0).max(100),
+  min_amount_kobo: z.number().int().positive().nullable().optional(),
+  max_amount_kobo: z.number().int().positive().nullable().optional(),
+  is_active: z.boolean(),
+  sort_order: z.number().int(),
+});
+
+export const adminListBillPricing = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((value: unknown) => z.object({ service: serviceSchema.optional(), network: z.string().optional() }).parse(value ?? {}))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    let query = supabaseAdmin.from("bill_pricing").select("*").order("service").order("network").order("sort_order");
+    if (data.service) query = query.eq("service", data.service);
+    if (data.network) query = query.eq("network", data.network);
+    const { data: rows, error } = await query;
+    if (error) throw new Error(error.message);
+    return rows ?? [];
+  });
+
+export const adminSaveBillPricing = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((value: unknown) => pricingRow.parse(value))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const payload = { ...data, provider: "clubkonnect" };
+    const query = data.id
+      ? supabaseAdmin.from("bill_pricing").update(payload).eq("id", data.id)
+      : supabaseAdmin.from("bill_pricing").insert(payload);
+    const { data: row, error } = await query.select("*").single();
+    if (error) throw new Error(error.message);
+    return row;
+  });
+
+export const adminSyncDataPricing = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((value: unknown) => z.object({ network: networkSchema }).parse(value))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    const { getProvider } = await import("@/lib/vtu-provider.server");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const plans = await getProvider("data").listDataPlans(data.network);
+    let synced = 0;
+    for (let index = 0; index < plans.length; index += 1) {
+      const plan = plans[index];
+      const amount = plan.amount_naira ? plan.amount_naira * 100 : null;
+      const { error } = await supabaseAdmin.from("bill_pricing").upsert({
+        service: "data",
+        network: data.network,
+        provider: "clubkonnect",
+        plan_code: plan.code,
+        label: plan.label,
+        cost_price_kobo: amount,
+        sell_price_kobo: amount,
+        sort_order: index,
+      }, { onConflict: "service,network,plan_code,preset_amount_kobo", ignoreDuplicates: true });
+      if (!error) synced += 1;
+    }
+    return { synced };
+  });
+
+const couponRow = z.object({
+  id: z.string().uuid().optional(), code: z.string().min(2).max(40), description: z.string().max(200).nullable().optional(),
+  discount_type: z.enum(["percent", "fixed"]), discount_value: z.number().positive(),
+  service_scope: serviceSchema.nullable().optional(), network_scope: z.string().max(40).nullable().optional(),
+  min_spend_kobo: z.number().int().min(0), max_discount_kobo: z.number().int().positive().nullable().optional(),
+  usage_limit: z.number().int().positive().nullable().optional(), per_user_limit: z.number().int().positive(),
+  starts_at: z.string(), expires_at: z.string().nullable().optional(), is_active: z.boolean(),
+});
+
+export const adminListCoupons = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth]).handler(async ({ context }) => {
+    await assertAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data, error } = await supabaseAdmin.from("bill_coupons").select("*").order("created_at", { ascending: false });
+    if (error) throw new Error(error.message);
+    return data ?? [];
+  });
+
+export const adminSaveCoupon = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth]).inputValidator((value: unknown) => couponRow.parse(value))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const payload = { ...data, code: data.code.trim().toUpperCase() };
+    const query = data.id ? supabaseAdmin.from("bill_coupons").update(payload).eq("id", data.id) : supabaseAdmin.from("bill_coupons").insert(payload);
+    const { data: row, error } = await query.select("*").single();
+    if (error) throw new Error(error.message);
+    return row;
+  });
