@@ -40,12 +40,6 @@ function genReference() {
   return `kxvtu${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`.toUpperCase();
 }
 
-const CATEGORY = {
-  airtime: "airtime",
-  data: "data",
-  electricity: "electricity",
-} as const;
-
 export async function runVtuPurchase(
   req: PurchaseRequest,
   userId: string,
@@ -110,7 +104,7 @@ export async function runVtuPurchase(
     _network: req.service === "electricity" ? req.disco : req.network,
     _recipient: recipient,
     _reference: reference,
-    _pricing_id: pricingId,
+    _pricing_id: pricingId as unknown as string,
     _requested_amount_kobo: requestedAmountKobo,
     _coupon_code: req.coupon_code ?? "",
     _request_payload: requestPayload as unknown as Json,
@@ -133,7 +127,7 @@ export async function runVtuPurchase(
         ? { service: "data" as const, network: req.network, planCode: req.plan_code }
         : { service: "airtime" as const, network: req.network }),
     recipient,
-    amountNaira: req.amount_naira,
+    amountNaira: start.original_amount_kobo / 100,
     reference,
   } as PurchaseInput;
 
