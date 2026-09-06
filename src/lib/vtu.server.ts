@@ -8,13 +8,15 @@ import { normalizePhone, isValidPhone } from "@/lib/vtu.shared";
 import { getProvider, type PurchaseInput } from "@/lib/vtu-provider.server";
 
 export type PurchaseRequest =
-  | { service: "airtime"; network: VtuNetwork; recipient: string; amount_naira: number }
+  | { service: "airtime"; network: VtuNetwork; recipient: string; amount_naira: number; pricing_id: string; coupon_code?: string }
   | {
       service: "data";
       network: VtuNetwork;
       recipient: string;
       plan_code: string;
       amount_naira: number;
+      pricing_id: string;
+      coupon_code?: string;
     }
   | {
       service: "electricity";
@@ -22,6 +24,7 @@ export type PurchaseRequest =
       meter_type: MeterType;
       recipient: string;
       amount_naira: number;
+      coupon_code?: string;
     };
 
 export type PurchaseOutcome = {
@@ -36,12 +39,6 @@ export type PurchaseOutcome = {
 function genReference() {
   return `kxvtu${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`.toUpperCase();
 }
-
-const CATEGORY = {
-  airtime: "airtime",
-  data: "data",
-  electricity: "electricity",
-} as const;
 
 export async function runVtuPurchase(
   req: PurchaseRequest,
@@ -63,7 +60,7 @@ export async function runVtuPurchase(
     throw new Error("Enter a valid meter number");
   }
 
-  const amount_kobo = req.amount_naira * 100;
+  const requestedAmountKobo = req.amount_naira * 100;
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
   // Duplicate request protection: identical in-flight/completed purchase in the last 90 seconds.
@@ -74,7 +71,7 @@ export async function runVtuPurchase(
     .eq("user_id", userId)
     .eq("service", req.service)
     .eq("recipient", recipient)
-    .eq("amount_kobo", amount_kobo)
+    .eq("original_amount_kobo", requestedAmountKobo)
     .in("status", ["pending", "processing", "success"])
     .gte("created_at", since)
     .limit(1);
@@ -84,6 +81,7 @@ export async function runVtuPurchase(
 
   const reference = genReference();
   const network = req.service === "electricity" ? null : req.network;
+  const pricingId = req.service === "electricity" ? null : req.pricing_id;
   const requestPayload = {
     service: req.service,
     recipient,
@@ -94,18 +92,23 @@ export async function runVtuPurchase(
     ...(req.service === "data" ? { plan_code: req.plan_code } : {}),
   };
 
-  // 1. Debit the wallet through the existing ledger RPC (throws on insufficient balance).
-  const { data: debitTx, error: debitErr } = await supabaseAdmin.rpc("wallet_transact", {
+  // 1. Resolve the authoritative price/coupon, debit, record the ledger entry,
+  // and create the provider attempt in one database transaction.
+  const title = req.service === "electricity"
+    ? `Electricity — ${req.disco.toUpperCase()}`
+    : `${req.network.toUpperCase()} ${req.service}`;
+  const { data: started, error: debitErr } = await supabaseAdmin.rpc("start_bill_purchase", {
     _user_id: userId,
-    _type: "debit",
-    _category: CATEGORY[req.service],
-    _amount_kobo: amount_kobo,
-    _title:
-      req.service === "electricity"
-        ? `Electricity — ${req.disco.toUpperCase()}`
-        : `${req.network.toUpperCase()} ${req.service}`,
-    _description: `To ${recipient}`,
-    _metadata: { provider: provider.id, reference, ...requestPayload } as unknown as Json,
+    _provider: provider.id,
+    _service: req.service,
+    _network: req.service === "electricity" ? req.disco : req.network,
+    _recipient: recipient,
+    _reference: reference,
+    _pricing_id: pricingId as unknown as string,
+    _requested_amount_kobo: requestedAmountKobo,
+    _coupon_code: req.coupon_code ?? "",
+    _request_payload: requestPayload as unknown as Json,
+    _title: title,
   });
   if (debitErr) {
     const msg = debitErr.message.includes("insufficient")
@@ -113,28 +116,9 @@ export async function runVtuPurchase(
       : debitErr.message;
     throw new Error(msg);
   }
-  const walletTxId = (debitTx as { id?: string } | null)?.id ?? null;
-
-  // 2. Record the attempt.
-  const { data: txRow, error: insertErr } = await supabaseAdmin
-    .from("vtu_transactions")
-    .insert({
-      user_id: userId,
-      provider: provider.id,
-      service: req.service,
-      network,
-      amount_kobo,
-      recipient,
-      reference,
-      status: "pending",
-      request_payload: requestPayload as unknown as Json,
-      wallet_tx_id: walletTxId,
-    })
-    .select("id")
-    .single();
-  if (insertErr) console.error("[vtu] failed to record transaction", insertErr);
-
-  const txId = txRow?.id ?? null;
+  const start = started as { transaction_id: string; charged_amount_kobo: number; original_amount_kobo: number };
+  const txId = start.transaction_id;
+  const chargedAmountKobo = start.charged_amount_kobo;
 
   const providerInput = {
     ...(req.service === "electricity"
@@ -143,7 +127,7 @@ export async function runVtuPurchase(
         ? { service: "data" as const, network: req.network, planCode: req.plan_code }
         : { service: "airtime" as const, network: req.network }),
     recipient,
-    amountNaira: req.amount_naira,
+    amountNaira: start.original_amount_kobo / 100,
     reference,
   } as PurchaseInput;
 
@@ -152,7 +136,7 @@ export async function runVtuPurchase(
     const result = await provider.purchase(providerInput);
 
     if (result.status === "failed") {
-      const refund = await refundWallet(userId, amount_kobo, reference, req.service);
+      const refund = await refundWallet(txId, result.errorMessage ?? "Provider rejected the purchase");
       await updateTx(txId, {
         status: "refunded",
         provider_reference: result.providerReference,
@@ -164,7 +148,7 @@ export async function runVtuPurchase(
         status: "failed",
         reference,
         provider_reference: result.providerReference,
-        amount_kobo,
+        amount_kobo: chargedAmountKobo,
         refunded: true,
         message: result.errorMessage ?? "Purchase failed — your wallet was refunded.",
       };
@@ -180,7 +164,7 @@ export async function runVtuPurchase(
       status: result.status,
       reference,
       provider_reference: result.providerReference,
-      amount_kobo,
+      amount_kobo: chargedAmountKobo,
       refunded: false,
       message:
         result.status === "success"
@@ -190,7 +174,7 @@ export async function runVtuPurchase(
   } catch (err) {
     const message = err instanceof Error ? err.message : "Provider request failed";
     console.error("[vtu] provider error", { reference, service: req.service, message });
-    const refund = await refundWallet(userId, amount_kobo, reference, req.service);
+    const refund = await refundWallet(txId, message);
     await updateTx(txId, {
       status: "refunded",
       response_payload: {},
@@ -201,7 +185,7 @@ export async function runVtuPurchase(
       status: "failed",
       reference,
       provider_reference: null,
-      amount_kobo,
+      amount_kobo: chargedAmountKobo,
       refunded: true,
       message: `${message} Your wallet has been refunded.`,
     };
@@ -220,30 +204,20 @@ async function updateTx(id: string | null, patch: TablesUpdate<"vtu_transactions
   if (error) console.error("[vtu] failed to update transaction", error);
 }
 
-async function refundWallet(
-  userId: string,
-  amount_kobo: number,
-  reference: string,
-  service: string,
-): Promise<string | null> {
+async function refundWallet(transactionId: string, reason: string): Promise<string | null> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { data, error } = await supabaseAdmin.rpc("wallet_transact", {
-    _user_id: userId,
-    _type: "credit",
-    _category: "refund",
-    _amount_kobo: amount_kobo,
-    _title: `Refund — ${service}`,
-    _description: `Failed VTU purchase ${reference}`,
-    _metadata: { reference, reason: "vtu_failed" } as unknown as Json,
+  const { data, error } = await supabaseAdmin.rpc("refund_bill_purchase", {
+    _transaction_id: transactionId,
+    _reason: reason,
   });
   if (error) {
     console.error("[vtu] REFUND FAILED — manual action required", {
-      reference,
+      transactionId,
       error: error.message,
     });
     return null;
   }
-  return (data as { id?: string } | null)?.id ?? null;
+  return (data as { refund_tx_id?: string } | null)?.refund_tx_id ?? null;
 }
 
 /**
@@ -277,7 +251,7 @@ export async function syncVtuTransactionStatus(
   if (result.status === "failed") {
     const refund =
       row && !row.refund_tx_id
-        ? await refundWallet(userId, row.amount_kobo, reference, row.service)
+        ? await refundWallet(txId, result.errorMessage ?? "Provider reported a failed purchase")
         : (row?.refund_tx_id ?? null);
     await updateTx(txId, {
       status: "refunded",
