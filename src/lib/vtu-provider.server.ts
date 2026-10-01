@@ -171,8 +171,10 @@ class ClubKonnectProvider implements VtuProvider {
   }
 
   async listDataPlans(network: VtuNetwork): Promise<VtuDataPlan[]> {
-    const raw = await this.request("APIDatabundlePlansV2.asp", {});
-    const rec = asRecord(raw);
+    // The plan catalogue is public, so it loads even before API credentials exist.
+    const res = await fetch(`${CK_BASE}/APIDatabundlePlansV2.asp`);
+    if (!res.ok) throw new Error("Could not load data plans from the provider.");
+    const rec = asRecord(JSON.parse(await res.text()));
     const mobileNetworks = asRecord(rec["MOBILE_NETWORK"]);
     const wantedCode = CK_NETWORKS[network];
     const nameByCode: Record<string, string> = {
@@ -193,7 +195,8 @@ class ClubKonnectProvider implements VtuProvider {
         const productList = Array.isArray(group["PRODUCT"]) ? group["PRODUCT"] : [];
         for (const product of productList) {
           const p = asRecord(product);
-          const code = str(p["PRODUCT_CODE"]);
+          // ClubKonnect's DataPlan parameter is the PRODUCT_ID (PRODUCT_CODE repeats).
+          const code = str(p["PRODUCT_ID"]) || str(p["PRODUCT_CODE"]);
           if (!code) continue;
           const amount = Number(str(p["PRODUCT_AMOUNT"]));
           plans.push({
