@@ -76,6 +76,22 @@ function WalletPage() {
     onError: (e: Error) => toast.error(e.message),
   });
 
+  // Quietly re-check Paystack whenever the wallet opens, so any confirmed
+  // deposit that never reached us (closed tab, missed redirect) is credited.
+  useEffect(() => {
+    if (!user) return;
+    let cancelled = false;
+    recoverFunding({})
+      .then(async (r) => {
+        if (cancelled || r.credited === 0) return;
+        toast.success(`${r.credited} confirmed deposit(s) added to your wallet.`);
+        await qc.invalidateQueries();
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id]);
+
 
   const balance = (data?.balance_kobo ?? 0) / 100;
   const credits = (data?.transactions ?? []).filter((t) => t.type === "credit").reduce((s, t) => s + t.amount_kobo, 0) / 100;
