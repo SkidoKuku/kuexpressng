@@ -38,6 +38,8 @@ export type PaystackCharge = {
   channel: string | null;
   id: number | null;
   gateway_response: string | null;
+  /** Paying customer's email as recorded by Paystack. */
+  customer_email: string | null;
   /** Metadata we attached at initialization (user_id, purpose). */
   metadata: Record<string, unknown>;
 };
@@ -54,7 +56,36 @@ function toCharge(d: Record<string, unknown>, reference: string): PaystackCharge
     gateway_response:
       typeof d["gateway_response"] === "string" ? d["gateway_response"].slice(0, 300) : null,
     metadata: meta && typeof meta === "object" ? (meta as Record<string, unknown>) : {},
+    customer_email: (() => {
+      const c = d["customer"];
+      const e = c && typeof c === "object" ? (c as Record<string, unknown>)["email"] : null;
+      return typeof e === "string" ? e.toLowerCase() : null;
+    })(),
   };
+}
+
+/**
+ * Resolve which KuExpress account a verified charge belongs to.
+ * Prefers the user id we attached at initialization; when that id is not an
+ * account in this database (e.g. the charge was started from another copy of
+ * the site), falls back to the account registered with the paying email.
+ */
+export async function resolveChargeOwner(charge: PaystackCharge): Promise<string | null> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const metaUser = typeof charge.metadata["user_id"] === "string" ? (charge.metadata["user_id"] as string) : null;
+  if (metaUser && /^[0-9a-f-]{36}$/i.test(metaUser)) {
+    const { data } = await supabaseAdmin.auth.admin.getUserById(metaUser);
+    if (data?.user) return data.user.id;
+  }
+  if (!charge.customer_email) return null;
+  for (let page = 1; page <= 20; page++) {
+    const { data, error } = await supabaseAdmin.auth.admin.listUsers({ page, perPage: 200 });
+    if (error || !data?.users?.length) break;
+    const hit = data.users.find((u) => (u.email ?? "").toLowerCase() === charge.customer_email);
+    if (hit) return hit.id;
+    if (data.users.length < 200) break;
+  }
+  return null;
 }
 
 /** GET /transaction/verify/{reference} — returns the charge, never the raw payload. */
@@ -139,13 +170,12 @@ export async function settlePaystackReference(
   // because our own pending record is missing (init write dropped, restore…).
   if (!intent) {
     const probe = await fetchPaystackCharge(reference);
-    const metaUser = typeof probe.metadata["user_id"] === "string" ? (probe.metadata["user_id"] as string) : null;
     const purpose = probe.metadata["purpose"];
-    const eligible =
-      probe.status === "success" &&
-      metaUser !== null &&
-      (purpose === undefined || purpose === "wallet_funding") &&
-      (!expectedUserId || metaUser === expectedUserId);
+    const owner =
+      probe.status === "success" && (purpose === undefined || purpose === "wallet_funding")
+        ? await resolveChargeOwner(probe)
+        : null;
+    const eligible = owner !== null && (!expectedUserId || owner === expectedUserId);
 
     if (!eligible) {
       console.warn("[paystack] unknown reference", { reference, source, charge_status: probe.status });
@@ -159,21 +189,18 @@ export async function settlePaystackReference(
       };
     }
 
-    const [{ data: authUser }, { data: wallet }] = await Promise.all([
-      supabaseAdmin.auth.admin.getUserById(metaUser),
-      supabaseAdmin.from("wallets").select("id").eq("user_id", metaUser).maybeSingle(),
-    ]);
-    if (!authUser.user || !wallet) {
+    const { data: wallet } = await supabaseAdmin.from("wallets").select("id").eq("user_id", owner).maybeSingle();
+    if (!wallet) {
       console.error("[paystack] verified charge belongs to an unknown wallet", { reference, source });
       throw new Error("This payment cannot be matched to an active wallet. Please contact support.");
     }
 
     const { error: healErr } = await supabaseAdmin.from("paystack_transactions").insert({
-      user_id: metaUser,
+      user_id: owner,
       reference,
       amount_kobo: probe.amount,
       status: "pending",
-      metadata: { recovered: true, source },
+      metadata: { recovered: true, source, matched_by: probe.metadata["user_id"] === owner ? "user_id" : "email" },
     });
     if (healErr && healErr.code !== "23505") {
       console.error("[paystack] could not rebuild deposit record", { reference, source, error: healErr.message });
@@ -181,7 +208,7 @@ export async function settlePaystackReference(
     }
     ({ data: intent, error: intentErr } = await loadIntent());
     if (intentErr || !intent) throw new Error("Could not load this payment. Please contact support.");
-    console.info("[paystack] rebuilt missing deposit record", { reference, source, user_id: metaUser });
+    console.info("[paystack] rebuilt missing deposit record", { reference, source, user_id: owner });
   }
 
   if (expectedUserId && intent.user_id !== expectedUserId) {

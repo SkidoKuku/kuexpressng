@@ -123,9 +123,16 @@ export const recoverPaystackFunding = createServerFn({ method: "POST" })
     // Also sweep Paystack's own recent history for this user's paid deposits,
     // covering charges we never managed to record locally.
     try {
-      for (const charge of await listRecentPaystackCharges(50)) {
+      const { data: me } = await supabaseAdmin.auth.admin.getUserById(context.userId);
+      const myEmail = (me?.user?.email ?? "").toLowerCase();
+      for (const charge of await listRecentPaystackCharges(100)) {
         if (charge.status !== "success" || !charge.reference) continue;
-        if (charge.metadata["user_id"] !== context.userId) continue;
+        const purpose = charge.metadata["purpose"];
+        if (purpose !== undefined && purpose !== "wallet_funding") continue;
+        const mine =
+          charge.metadata["user_id"] === context.userId ||
+          (myEmail !== "" && charge.customer_email === myEmail);
+        if (!mine) continue;
         references.add(charge.reference);
       }
     } catch (e) {
