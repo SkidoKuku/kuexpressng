@@ -101,7 +101,7 @@ export function BillPay({ initial = "airtime" }: { initial?: BillService }) {
   const { data: airtimePrices = [] } = useQuery({
     queryKey: ["bill-pricing", "airtime", network],
     queryFn: () => fetchPricing({ data: { service: "airtime", network } }),
-    enabled: service === "airtime",
+    enabled: !!user && service === "airtime",
   });
   const selectedAirtime = airtimePrices.find((r) => r.id === airtimeId) ?? null;
 
@@ -420,7 +420,7 @@ export function BillPay({ initial = "airtime" }: { initial?: BillService }) {
                   </button>
                 );
               })}
-              {airtimePrices.length === 0 && <p className="col-span-3 py-6 text-center text-sm text-muted-foreground">Loading amounts…</p>}
+              {airtimePrices.length === 0 && (user ? <p className="col-span-3 py-6 text-center text-sm text-muted-foreground">Loading amounts…</p> : <div className="col-span-3"><SignInPrompt what="see airtime amounts" /></div>)}
             </div>
           </>
         )}
