@@ -61,6 +61,9 @@ export type VtuDataPlan = {
   code: string;
   label: string;
   amount_naira: number | null;
+  size_label?: string | null;
+  validity_label?: string | null;
+  plan_type?: string;
 };
 
 export type VtuTransactionRow = {
@@ -110,7 +113,8 @@ export function parseDataPlan(plan: VtuDataPlan): ParsedDataPlan {
   const label = plan.label.replace(/\s+/g, " ").trim();
 
   const size = label.match(/(\d+(?:\.\d+)?)\s*(TB|GB|MB)/i);
-  const sizeLabel = size ? `${Number(size[1])}${size[2]!.toUpperCase()}` : label.slice(0, 14);
+  const sizeLabel =
+    plan.size_label || (size ? `${Number(size[1])}${size[2]!.toUpperCase()}` : label.slice(0, 14));
 
   let days: number | null = null;
   const dayMatch = label.match(/(\d+)\s*(day|days|d)\b/i);
@@ -125,7 +129,7 @@ export function parseDataPlan(plan: VtuDataPlan): ParsedDataPlan {
   else if (/monthly/i.test(label)) days = 30;
   else if (/daily/i.test(label)) days = 1;
 
-  const validityLabel =
+  const computedValidity =
     days === null
       ? "Validity varies"
       : days === 1
@@ -135,6 +139,7 @@ export function parseDataPlan(plan: VtuDataPlan): ParsedDataPlan {
           : days % 30 === 0
             ? `${days / 30} month${days > 30 ? "s" : ""}`
             : `${days} days`;
+  const validityLabel = plan.validity_label || computedValidity;
 
   const bucket: ParsedDataPlan["bucket"] =
     days === null ? "other" : days <= 3 ? "daily" : days <= 14 ? "weekly" : days <= 60 ? "monthly" : "other";

@@ -31,7 +31,7 @@ const purchaseSchema = z.discriminatedUnion("service", [
     network: networkEnum,
     recipient: z.string().min(10).max(20),
     plan_code: z.string().min(1).max(60),
-    amount_naira: z.number().int().min(50).max(100_000),
+    amount_naira: z.number().int().min(50).max(200_000),
     pricing_id: z.string().uuid(),
     coupon_code: z.string().max(40).optional(),
   }),
@@ -61,12 +61,20 @@ export const listVtuDataPlans = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { data: rows, error } = await context.supabase
       .from("bill_pricing")
-      .select("id,plan_code,label,sell_price_kobo")
+      .select("id,plan_code,label,sell_price_kobo,size_label,validity_label,metadata")
       .eq("service", "data").eq("network", data.network).eq("is_active", true)
       .order("sort_order");
     if (error) return { plans: [], error: error.message };
     return {
-      plans: (rows ?? []).map((row) => ({ id: row.id, code: row.plan_code ?? "", label: row.label, amount_naira: row.sell_price_kobo ? row.sell_price_kobo / 100 : null })),
+      plans: (rows ?? []).map((row) => ({
+        id: row.id,
+        code: row.plan_code ?? "",
+        label: row.label,
+        amount_naira: row.sell_price_kobo ? row.sell_price_kobo / 100 : null,
+        size_label: row.size_label,
+        validity_label: row.validity_label,
+        plan_type: (row.metadata as Record<string, unknown> | null)?.["plan_type"] as string | undefined,
+      })),
       error: null as string | null,
     };
   });
@@ -102,7 +110,7 @@ export const listMyVtuTransactions = createServerFn({ method: "POST" })
     let query = context.supabase
       .from("vtu_transactions")
       .select(
-        "id, provider, service, network, amount_kobo, recipient, reference, provider_reference, status, error_message, created_at",
+        "id, provider, service, network, amount_kobo, charged_amount_kobo, discount_kobo, recipient, reference, provider_reference, status, error_message, created_at",
       )
       .eq("user_id", context.userId)
       .order("created_at", { ascending: false })
