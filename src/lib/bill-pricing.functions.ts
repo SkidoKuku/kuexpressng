@@ -106,23 +106,26 @@ export const adminSyncDataPricing = createServerFn({ method: "POST" })
     const { getProvider } = await import("@/lib/vtu-provider.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const plans = await getProvider("data").listDataPlans(data.network);
-    let synced = 0;
-    for (let index = 0; index < plans.length; index += 1) {
-      const plan = plans[index];
-      const amount = plan.amount_naira ? plan.amount_naira * 100 : null;
-      const { error } = await supabaseAdmin.from("bill_pricing").upsert({
-        service: "data",
-        network: data.network,
-        provider: "clubkonnect",
-        plan_code: plan.code,
-        label: plan.label,
-        cost_price_kobo: amount,
-        sell_price_kobo: amount,
-        sort_order: index,
-      }, { onConflict: "service,network,plan_code,preset_amount_kobo", ignoreDuplicates: true });
-      if (!error) synced += 1;
+    const { data: existing, error: exErr } = await supabaseAdmin
+      .from("bill_pricing").select("plan_code").eq("service", "data").eq("network", data.network);
+    if (exErr) throw new Error(exErr.message);
+    const known = new Set((existing ?? []).map((r) => r.plan_code));
+    const rows = plans
+      .filter((p) => p.code && !known.has(p.code))
+      .map((plan, index) => {
+        const amount = plan.amount_naira ? Math.round(plan.amount_naira * 100) : null;
+        return {
+          service: "data", network: data.network, provider: "clubkonnect",
+          plan_code: plan.code, label: plan.label,
+          cost_price_kobo: amount, sell_price_kobo: amount,
+          sort_order: known.size + index, is_active: amount != null,
+        };
+      });
+    if (rows.length) {
+      const { error } = await supabaseAdmin.from("bill_pricing").insert(rows);
+      if (error) throw new Error(error.message);
     }
-    return { synced };
+    return { synced: rows.length, total: plans.length };
   });
 
 const couponRow = z.object({
