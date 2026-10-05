@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -79,6 +80,18 @@ export function BillPay({ initial = "airtime" }: { initial?: BillService }) {
   const payOther = useServerFn(payBill);
   const fetchHistory = useServerFn(listMyVtuTransactions);
   const checkCoupon = useServerFn(previewBillCoupon);
+
+  useEffect(() => {
+    const ch = supabase
+      .channel("bill-pricing-live")
+      .on("postgres_changes", { event: "*", schema: "public", table: "bill_pricing" }, () => {
+        qc.invalidateQueries({ queryKey: ["vtu-plans"] });
+        qc.invalidateQueries({ queryKey: ["bill-pricing"] });
+      })
+      .subscribe();
+    return () => { supabase.removeChannel(ch); };
+  }, [qc]);
+
 
   const { data: summary } = useQuery({ queryKey: ["wallet-summary"], queryFn: () => fetchSummary(), enabled: !!user });
   const balance = (summary?.balance_kobo ?? 0) / 100;
