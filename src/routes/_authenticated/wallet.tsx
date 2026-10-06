@@ -53,7 +53,7 @@ function WalletPage() {
   }, [user, qc]);
 
   const fundMut = useMutation({
-    mutationFn: (n: number) => initPaystack({ data: { amount_naira: n } }),
+    mutationFn: (n: number) => initPaystack({ data: { amount_naira: n, callback_url: `${window.location.origin}/wallet/paystack-callback` } }),
     onSuccess: (r) => {
       toast.success("Redirecting to Paystack…");
       window.location.href = r.authorization_url;

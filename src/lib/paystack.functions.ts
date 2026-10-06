@@ -1,12 +1,37 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { getRequestHost } from "@tanstack/react-start/server";
+import { getRequestHeader, getRequestHost } from "@tanstack/react-start/server";
 import { z } from "zod";
 
 const PAYSTACK_BASE = "https://api.paystack.co";
 
 function genRef() {
   return `kx_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+}
+
+const CALLBACK_PATH = "/wallet/paystack-callback";
+
+/**
+ * Paystack must send the customer back to the exact site they paid from.
+ * Order: browser-supplied origin (validated) -> SITE_URL -> forwarded/Origin
+ * headers -> request host. Never guesses "localhost" for a real site.
+ */
+function resolveCallbackUrl(fromClient?: string): string {
+  const isLocal = (h: string) => /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(h);
+  if (fromClient) {
+    try {
+      const u = new URL(fromClient);
+      if (u.pathname === CALLBACK_PATH && (u.protocol === "https:" || isLocal(u.host))) return `${u.origin}${CALLBACK_PATH}`;
+    } catch { /* fall through */ }
+  }
+  const site = process.env.SITE_URL;
+  if (site) return `${site.replace(/\/+$/, "")}${CALLBACK_PATH}`;
+  const safe = (fn: () => string | undefined) => { try { return fn() ?? undefined; } catch { return undefined; } };
+  const origin = safe(() => getRequestHeader("origin"));
+  if (origin && !isLocal(new URL(origin).host)) return `${origin}${CALLBACK_PATH}`;
+  const host = safe(() => getRequestHeader("x-forwarded-host")) || safe(() => getRequestHost());
+  if (host && !isLocal(host)) return `https://${host}${CALLBACK_PATH}`;
+  return `${origin || "http://localhost:8080"}${CALLBACK_PATH}`;
 }
 
 const initSchema = z.object({
@@ -30,10 +55,7 @@ export const initPaystackFunding = createServerFn({ method: "POST" })
     const email = userRes?.user?.email;
     if (!email) throw new Error("User email missing");
 
-    let host: string;
-    try { host = getRequestHost(); } catch { host = "localhost:8080"; }
-    const proto = host.includes("localhost") ? "http" : "https";
-    const callback = data.callback_url || `${proto}://${host}/wallet/paystack-callback`;
+    const callback = resolveCallbackUrl(data.callback_url);
 
     // Record the intent BEFORE the charge exists. If this write fails we must
     // not send the user to Paystack, otherwise a real payment would arrive with
