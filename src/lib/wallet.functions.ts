@@ -41,10 +41,11 @@ export const fundWalletMock = createServerFn({ method: "POST" })
   });
 
 const paySchema = z.object({
-  category: z.enum(["airtime", "data", "electricity", "tv", "internet", "betting"]),
+  category: z.enum(["tv", "internet", "betting"]),
   provider: z.string().min(1).max(50),
   recipient: z.string().min(3).max(60),
   amount_naira: z.number().int().positive().max(500_000),
+  coupon_code: z.string().trim().max(40).optional(),
 });
 
 export const payBill = createServerFn({ method: "POST" })
@@ -52,17 +53,16 @@ export const payBill = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => paySchema.parse(d))
   .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: tx, error } = await supabaseAdmin.rpc("wallet_transact", {
+    const { data: res, error } = await supabaseAdmin.rpc("pay_other_bill", {
       _user_id: context.userId,
-      _type: "debit",
       _category: data.category,
+      _provider: data.provider,
+      _recipient: data.recipient,
       _amount_kobo: data.amount_naira * 100,
-      _title: `${data.provider} ${data.category}`,
-      _description: `To ${data.recipient}`,
-      _metadata: { provider: data.provider, recipient: data.recipient },
+      _coupon_code: data.coupon_code || undefined,
     });
-    if (error) throw new Error(error.message);
-    return tx;
+    if (error) throw new Error(error.message.includes("insufficient") ? "Insufficient wallet balance" : error.message);
+    return res as { transaction_id: string; charged_amount_kobo: number; discount_kobo: number };
   });
 
 const transferSchema = z.object({
