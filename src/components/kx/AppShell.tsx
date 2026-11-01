@@ -1,5 +1,7 @@
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
-import { Home, ShoppingBag, Wallet, Receipt, User, Bell, Search, ShoppingCart } from "lucide-react";
+import { Home, ShoppingBag, Wallet, Receipt, User, Search, ShoppingCart } from "lucide-react";
+import { NotificationBell } from "./NotificationBell";
+import { CouponPopup } from "./CouponPopup";
 import { Logo } from "./Logo";
 import { useAuth } from "@/hooks/use-auth";
 import { useCartCount } from "@/hooks/use-cart-count";
@@ -56,10 +58,7 @@ export function AppShell({ children, hideTopBar = false }: { children: ReactNode
                   </span>
                 )}
               </Link>
-              <button className="h-9 w-9 grid place-items-center rounded-full hover:bg-muted relative" aria-label="Notifications">
-                <Bell size={18} />
-                <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-accent" />
-              </button>
+              <NotificationBell />
               {user ? (
                 <Link to="/profile" className="h-9 w-9 grid place-items-center rounded-full bg-primary-soft text-primary font-semibold text-sm">
                   {initials || "KX"}
@@ -84,6 +83,7 @@ export function AppShell({ children, hideTopBar = false }: { children: ReactNode
       )}
 
       <main className="flex-1 pb-24 md:pb-8">{children}</main>
+      <CouponPopup />
 
       {/* Mobile bottom nav */}
       <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 glass border-t border-border/60 pb-[env(safe-area-inset-bottom)]">

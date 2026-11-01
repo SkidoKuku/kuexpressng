@@ -68,7 +68,8 @@ function AdminPage() {
           <NavCard to="/admin/wallets" icon={Wallet} title="Wallets" desc="Read-only balances & ledgers" />
           <NavCard to="/admin/products" icon={Package} title="Official products" desc="KuExpress store CRUD" />
           <NavCard to="/admin/vtu" icon={Smartphone} title="VTU" desc="Airtime, data & electricity purchases" />
-          <NavCard to="/admin/bill-pricing" icon={Smartphone} title="Bill pricing" desc="Data prices, airtime presets & discounts" />
+          <NavCard to="/admin/bill-pricing" icon={Smartphone} title="Bill pricing" desc="Markups, customer prices, preview & publish" />
+          <NavCard to="/admin/coupons" icon={Smartphone} title="Coupons" desc="Codes, discounts, expiry & pop-up announcements" />
           <NavCard to="/admin/audit-logs" icon={ScrollText} title="Audit logs" desc="Every admin & system event" />
           <NavCard to="/admin/website-settings" icon={Settings} title="Website settings" desc="Logo, hero, promo banners, contact, socials" />
 
