@@ -13,6 +13,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { getWalletSummary, payBill } from "@/lib/wallet.functions";
 import { purchaseVtu, listVtuDataPlans, verifyVtuMeter, listMyVtuTransactions } from "@/lib/vtu.functions";
 import { listBillPricing, previewBillCoupon } from "@/lib/bill-pricing.functions";
+import { readRememberedCoupon } from "@/lib/coupons.shared";
 import {
   VTU_NETWORKS, VTU_DISCOS, isValidPhone, parseDataPlan,
   type ParsedDataPlan, type VtuDisco, type VtuNetwork,
@@ -70,6 +71,7 @@ export function BillPay({ initial = "airtime" }: { initial?: BillService }) {
   const [otherProvider, setOtherProvider] = useState<string>("");
   const [recipient, setRecipient] = useState("");
   const [coupon, setCoupon] = useState("");
+  useEffect(() => { const c = readRememberedCoupon(); if (c) setCoupon(c); }, []);
   const [couponDiscount, setCouponDiscount] = useState(0);
 
   const fetchSummary = useServerFn(getWalletSummary);
@@ -141,8 +143,8 @@ export function BillPay({ initial = "airtime" }: { initial?: BillService }) {
   const couponMut = useMutation({
     mutationFn: () => checkCoupon({ data: {
       code: coupon.trim(),
-      service: service as "airtime" | "data" | "electricity",
-      network: service === "electricity" ? disco : network,
+      service,
+      network: service === "electricity" ? disco : isVtu ? network : activeOtherProvider,
       amount_kobo: Math.round(afterPricing * 100),
     } }),
     onSuccess: (r) => {
@@ -181,8 +183,8 @@ export function BillPay({ initial = "airtime" }: { initial?: BillService }) {
         return buy({ data: { service: "airtime", network, recipient: phone.trim(), amount_naira: Math.floor(baseAmount), pricing_id: airtimeId, coupon_code: code } });
       }
       const cfg = OTHER_PROVIDERS[service];
-      await payOther({ data: { category: service, provider: otherProvider || cfg.providers[0]!, recipient: recipient.trim(), amount_naira: Math.floor(amount) } });
-      return { status: "success", message: "Payment successful" };
+      const r = await payOther({ data: { category: service, provider: otherProvider || cfg.providers[0]!, recipient: recipient.trim(), amount_naira: Math.floor(amount), coupon_code: code } });
+      return { status: "success", message: r.discount_kobo ? `Payment successful — you saved ${formatNaira(r.discount_kobo / 100)}` : "Payment successful" };
     },
     onSuccess: (r) => {
       if (r.status === "failed" || r.status === "refunded") toast.error(`${r.message} Your wallet has been refunded.`);

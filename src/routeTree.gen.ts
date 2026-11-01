@@ -26,6 +26,7 @@ import { Route as AuthenticatedWalletRouteImport } from './routes/_authenticated
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as AdminAuditLogsRouteImport } from './routes/admin.audit-logs'
 import { Route as AdminBillPricingRouteImport } from './routes/admin.bill-pricing'
+import { Route as AdminCouponsRouteImport } from './routes/admin.coupons'
 import { Route as AdminOrdersRouteImport } from './routes/admin.orders'
 import { Route as AdminProductsRouteImport } from './routes/admin.products'
 import { Route as AdminSellersRouteImport } from './routes/admin.sellers'
@@ -124,6 +125,11 @@ const AdminBillPricingRoute = AdminBillPricingRouteImport.update({
   path: '/bill-pricing',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminCouponsRoute = AdminCouponsRouteImport.update({
+  id: '/coupons',
+  path: '/coupons',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminOrdersRoute = AdminOrdersRouteImport.update({
   id: '/orders',
   path: '/orders',
@@ -208,6 +214,7 @@ export interface FileRoutesByFullPath {
   '/wallet': typeof AuthenticatedWalletRouteWithChildren
   '/admin/audit-logs': typeof AdminAuditLogsRoute
   '/admin/bill-pricing': typeof AdminBillPricingRoute
+  '/admin/coupons': typeof AdminCouponsRoute
   '/admin/orders': typeof AdminOrdersRoute
   '/admin/products': typeof AdminProductsRoute
   '/admin/sellers': typeof AdminSellersRoute
@@ -238,6 +245,7 @@ export interface FileRoutesByTo {
   '/wallet': typeof AuthenticatedWalletRouteWithChildren
   '/admin/audit-logs': typeof AdminAuditLogsRoute
   '/admin/bill-pricing': typeof AdminBillPricingRoute
+  '/admin/coupons': typeof AdminCouponsRoute
   '/admin/orders': typeof AdminOrdersRoute
   '/admin/products': typeof AdminProductsRoute
   '/admin/sellers': typeof AdminSellersRoute
@@ -271,6 +279,7 @@ export interface FileRoutesById {
   '/_authenticated/wallet': typeof AuthenticatedWalletRouteWithChildren
   '/admin/audit-logs': typeof AdminAuditLogsRoute
   '/admin/bill-pricing': typeof AdminBillPricingRoute
+  '/admin/coupons': typeof AdminCouponsRoute
   '/admin/orders': typeof AdminOrdersRoute
   '/admin/products': typeof AdminProductsRoute
   '/admin/sellers': typeof AdminSellersRoute
@@ -304,6 +313,7 @@ export interface FileRouteTypes {
     | '/wallet'
     | '/admin/audit-logs'
     | '/admin/bill-pricing'
+    | '/admin/coupons'
     | '/admin/orders'
     | '/admin/products'
     | '/admin/sellers'
@@ -334,6 +344,7 @@ export interface FileRouteTypes {
     | '/wallet'
     | '/admin/audit-logs'
     | '/admin/bill-pricing'
+    | '/admin/coupons'
     | '/admin/orders'
     | '/admin/products'
     | '/admin/sellers'
@@ -366,6 +377,7 @@ export interface FileRouteTypes {
     | '/_authenticated/wallet'
     | '/admin/audit-logs'
     | '/admin/bill-pricing'
+    | '/admin/coupons'
     | '/admin/orders'
     | '/admin/products'
     | '/admin/sellers'
@@ -518,6 +530,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminBillPricingRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/coupons': {
+      id: '/admin/coupons'
+      path: '/coupons'
+      fullPath: '/admin/coupons'
+      preLoaderRoute: typeof AdminCouponsRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/orders': {
       id: '/admin/orders'
       path: '/orders'
@@ -648,6 +667,7 @@ const AuthenticatedRouteRouteWithChildren =
 interface AdminRouteChildren {
   AdminAuditLogsRoute: typeof AdminAuditLogsRoute
   AdminBillPricingRoute: typeof AdminBillPricingRoute
+  AdminCouponsRoute: typeof AdminCouponsRoute
   AdminOrdersRoute: typeof AdminOrdersRoute
   AdminProductsRoute: typeof AdminProductsRoute
   AdminSellersRoute: typeof AdminSellersRoute
@@ -662,6 +682,7 @@ interface AdminRouteChildren {
 const AdminRouteChildren: AdminRouteChildren = {
   AdminAuditLogsRoute: AdminAuditLogsRoute,
   AdminBillPricingRoute: AdminBillPricingRoute,
+  AdminCouponsRoute: AdminCouponsRoute,
   AdminOrdersRoute: AdminOrdersRoute,
   AdminProductsRoute: AdminProductsRoute,
   AdminSellersRoute: AdminSellersRoute,
