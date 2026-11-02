@@ -1,18 +1,26 @@
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { AppShell } from "@/components/kx/AppShell";
 import { formatNaira } from "@/lib/mock-data";
-import { Wallet, CreditCard, Building2, Check, Loader2 } from "lucide-react";
-import { useState } from "react";
+import { Wallet, CreditCard, Building2, Check, Loader2, TicketPercent } from "lucide-react";
+import { useEffect, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { getCart } from "@/lib/cart.functions";
-import { placeOrder } from "@/lib/orders.functions";
+import { placeOrder, previewCheckoutCoupon } from "@/lib/orders.functions";
+import { readRememberedCoupon } from "@/lib/coupons.shared";
 import { getWalletSummary } from "@/lib/wallet.functions";
 import { useAuth } from "@/hooks/use-auth";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated/checkout")({
-  head: () => ({ meta: [{ title: "Checkout — KuExpress" }] }),
+  head: () => ({ meta: [
+    { title: "Checkout — KuExpress" },
+    { name: "description", content: "Review your cart, apply a coupon and pay from your KuExpress wallet." },
+    { property: "og:title", content: "Checkout — KuExpress" },
+    { property: "og:description", content: "Review your cart, apply a coupon and pay from your KuExpress wallet." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
   component: CheckoutPage,
 });
 
@@ -22,13 +30,17 @@ function CheckoutPage() {
   const fetchCart = useServerFn(getCart);
   const fetchWallet = useServerFn(getWalletSummary);
   const place = useServerFn(placeOrder);
+  const checkCoupon = useServerFn(previewCheckoutCoupon);
+  const [coupon, setCoupon] = useState("");
+  const [discount, setDiscount] = useState(0);
+  useEffect(() => { const c = readRememberedCoupon(); if (c) setCoupon(c); }, []);
 
   const { data: items = [] } = useQuery({ queryKey: ["cart"], queryFn: () => fetchCart() });
   const { data: wallet } = useQuery({ queryKey: ["wallet-summary"], queryFn: () => fetchWallet() });
 
   const subtotal = items.reduce((s, it) => s + (it.product?.price_kobo ?? 0) * it.qty, 0) / 100;
   const shipping = subtotal >= 25000 ? 0 : 1500;
-  const total = subtotal + shipping;
+  const total = Math.max(0, subtotal + shipping - discount / 100);
   const walletBalance = (wallet?.balance_kobo ?? 0) / 100;
   const insufficient = total > walletBalance;
 
@@ -42,6 +54,20 @@ function CheckoutPage() {
     notes: "",
   });
 
+  // Cart changes invalidate an applied coupon so the shown total always matches the charge.
+  const cartKey = items.map((it) => `${it.product?.id}:${it.qty}`).join(",");
+  useEffect(() => { setDiscount(0); }, [cartKey]);
+
+  const couponMut = useMutation({
+    mutationFn: () => checkCoupon({ data: { code: coupon.trim() } }),
+    onSuccess: (r) => {
+      if (!r.ok) { setDiscount(0); toast.error(r.message); return; }
+      setDiscount(r.discount_kobo ?? 0);
+      toast.success(`Coupon applied — you save ${formatNaira((r.discount_kobo ?? 0) / 100)}`);
+    },
+    onError: (e: Error) => { setDiscount(0); toast.error(e.message); },
+  });
+
   const orderMut = useMutation({
     mutationFn: () => place({
       data: {
@@ -52,6 +78,7 @@ function CheckoutPage() {
         delivery_state: form.delivery_state,
         notes: form.notes || undefined,
         payment_method: "wallet",
+        coupon_code: discount > 0 ? coupon.trim() : undefined,
       },
     }),
     onSuccess: (order: { order_code?: string } | null) => {
@@ -124,10 +151,22 @@ function CheckoutPage() {
 
           <div className="bg-card rounded-2xl p-5 shadow-card h-fit md:sticky md:top-20">
             <h2 className="font-semibold mb-3">Order summary</h2>
+            <div className="mb-3 flex gap-2">
+              <div className="flex flex-1 items-center gap-2 rounded-xl border border-input bg-background px-3">
+                <TicketPercent size={15} className="text-muted-foreground" />
+                <input value={coupon} onChange={(e) => { setCoupon(e.target.value.toUpperCase()); setDiscount(0); }}
+                  placeholder="Coupon code" aria-label="Coupon code" className="w-full bg-transparent py-2 text-sm outline-none" />
+              </div>
+              <button disabled={!coupon.trim() || couponMut.isPending || items.length === 0} onClick={() => couponMut.mutate()}
+                className="rounded-xl bg-secondary text-secondary-foreground px-3 text-sm font-semibold disabled:opacity-50">
+                {couponMut.isPending ? <Loader2 size={14} className="animate-spin" /> : "Apply"}
+              </button>
+            </div>
             <div className="space-y-1 text-sm">
               <Row label={`Items (${items.length})`} value={formatNaira(subtotal)} />
               <Row label="Shipping" value={shipping === 0 ? "Free" : formatNaira(shipping)} />
               <Row label="Tax" value={formatNaira(0)} />
+              {discount > 0 && <Row label={`Coupon ${coupon}`} value={`- ${formatNaira(discount / 100)}`} />}
               <div className="border-t border-border my-3" />
               <Row label="Total" value={formatNaira(total)} bold />
             </div>
