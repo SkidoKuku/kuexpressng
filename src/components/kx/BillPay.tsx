@@ -472,7 +472,7 @@ export function BillPay({ initial = "airtime" }: { initial?: BillService }) {
           </>
         )}
 
-        {isVtu && (
+        {(
           <div className="mt-4 flex gap-2">
             <div className="flex flex-1 items-center gap-2 rounded-xl border border-input bg-background px-3">
               <TicketPercent size={15} className="text-muted-foreground" />
