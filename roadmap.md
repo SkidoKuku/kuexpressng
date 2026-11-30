@@ -1,5 +1,7 @@
 # Roadmap
 
+- [x] Diagnose the reported Git merge blocker: the screenshot shows a locally regenerated `src/routeTree.gen.ts`, not a source-code merge conflict
+- [ ] Apply storage hardening for the four blocking file-access findings — blocked until the user's intended database is connected and active
 - [x] Repair and verify Paystack wallet settlement and recovery (email fallback + auto re-check on wallet open)
 - [x] Add database-managed bill pricing and coupons (136 live data plans loaded)
 - [x] Consolidate Airtime, Data, Electricity, TV, Internet and Betting into one Bills page (Opay-style)
