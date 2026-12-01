@@ -14,3 +14,4 @@
 - Data plan customer prices are edited as drafts (`draft_sell_price_kobo`) and only go live through the publish RPC — customers never see unpublished prices.
 - Coupons are discount-only, validated by `preview_bill_coupon` inside every paying RPC (bills, TV/internet/betting, shop checkout) — coupon value is never credited to a wallet, so it can't be withdrawn.
 - Paystack callback URL comes from the browser's own origin (validated path), then SITE_URL, then request headers — never a guessed localhost.
+- Admin transaction analysis is read-only, server-gated by `has_role`, minimizes payment data sent to AI Gateway, and never performs financial actions.

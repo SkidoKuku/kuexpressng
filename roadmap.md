@@ -1,5 +1,6 @@
 # Roadmap
 
+- [ ] Add an admin AI investigator for Paystack payment and related wallet-activity inconsistencies
 - [x] Diagnose the reported Git merge blocker: the screenshot shows a locally modified generated `src/routeTree.gen.ts`, not a source-code merge conflict
 - [ ] Apply storage hardening for the four blocking file-access findings — blocked until the user's intended database is connected and active
 - [x] Repair and verify Paystack wallet settlement and recovery (email fallback + auto re-check on wallet open)
