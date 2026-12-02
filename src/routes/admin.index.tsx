@@ -6,7 +6,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { adminGetKpis, adminGetDailySeries } from "@/lib/admin-panel.functions";
 import {
   Users, Store, ShoppingBag, DollarSign, TrendingUp, Package, ScrollText, Image as ImageIcon,
-  Wallet, ArrowLeftRight, UserCog, ClipboardList, Settings, Smartphone,
+  Wallet, ArrowLeftRight, UserCog, ClipboardList, Settings, Smartphone, ShieldCheck,
 
 } from "lucide-react";
 
@@ -65,6 +65,7 @@ function AdminPage() {
           <NavCard to="/admin/sellers" icon={Store} title="Sellers" desc="Verify, activate, review stores" />
           <NavCard to="/admin/orders" icon={ShoppingBag} title="Orders" desc="Update status, inspect items" />
           <NavCard to="/admin/transactions" icon={ArrowLeftRight} title="Transactions" desc="Wallet ledger + payments" />
+          <NavCard to="/admin/transaction-analysis" icon={ShieldCheck} title="Transaction review" desc="AI checks for payment and wallet inconsistencies" />
           <NavCard to="/admin/wallets" icon={Wallet} title="Wallets" desc="Read-only balances & ledgers" />
           <NavCard to="/admin/products" icon={Package} title="Official products" desc="KuExpress store CRUD" />
           <NavCard to="/admin/vtu" icon={Smartphone} title="VTU" desc="Airtime, data & electricity purchases" />

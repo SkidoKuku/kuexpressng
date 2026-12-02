@@ -30,6 +30,7 @@ import { Route as AdminCouponsRouteImport } from './routes/admin.coupons'
 import { Route as AdminOrdersRouteImport } from './routes/admin.orders'
 import { Route as AdminProductsRouteImport } from './routes/admin.products'
 import { Route as AdminSellersRouteImport } from './routes/admin.sellers'
+import { Route as AdminTransactionAnalysisRouteImport } from './routes/admin.transaction-analysis'
 import { Route as AdminTransactionsRouteImport } from './routes/admin.transactions'
 import { Route as AdminUsersRouteImport } from './routes/admin.users'
 import { Route as AdminVtuRouteImport } from './routes/admin.vtu'
@@ -145,6 +146,12 @@ const AdminSellersRoute = AdminSellersRouteImport.update({
   path: '/sellers',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminTransactionAnalysisRoute =
+  AdminTransactionAnalysisRouteImport.update({
+    id: '/transaction-analysis',
+    path: '/transaction-analysis',
+    getParentRoute: () => AdminRoute,
+  } as any)
 const AdminTransactionsRoute = AdminTransactionsRouteImport.update({
   id: '/transactions',
   path: '/transactions',
@@ -218,6 +225,7 @@ export interface FileRoutesByFullPath {
   '/admin/orders': typeof AdminOrdersRoute
   '/admin/products': typeof AdminProductsRoute
   '/admin/sellers': typeof AdminSellersRoute
+  '/admin/transaction-analysis': typeof AdminTransactionAnalysisRoute
   '/admin/transactions': typeof AdminTransactionsRoute
   '/admin/users': typeof AdminUsersRoute
   '/admin/vtu': typeof AdminVtuRoute
@@ -249,6 +257,7 @@ export interface FileRoutesByTo {
   '/admin/orders': typeof AdminOrdersRoute
   '/admin/products': typeof AdminProductsRoute
   '/admin/sellers': typeof AdminSellersRoute
+  '/admin/transaction-analysis': typeof AdminTransactionAnalysisRoute
   '/admin/transactions': typeof AdminTransactionsRoute
   '/admin/users': typeof AdminUsersRoute
   '/admin/vtu': typeof AdminVtuRoute
@@ -283,6 +292,7 @@ export interface FileRoutesById {
   '/admin/orders': typeof AdminOrdersRoute
   '/admin/products': typeof AdminProductsRoute
   '/admin/sellers': typeof AdminSellersRoute
+  '/admin/transaction-analysis': typeof AdminTransactionAnalysisRoute
   '/admin/transactions': typeof AdminTransactionsRoute
   '/admin/users': typeof AdminUsersRoute
   '/admin/vtu': typeof AdminVtuRoute
@@ -317,6 +327,7 @@ export interface FileRouteTypes {
     | '/admin/orders'
     | '/admin/products'
     | '/admin/sellers'
+    | '/admin/transaction-analysis'
     | '/admin/transactions'
     | '/admin/users'
     | '/admin/vtu'
@@ -348,6 +359,7 @@ export interface FileRouteTypes {
     | '/admin/orders'
     | '/admin/products'
     | '/admin/sellers'
+    | '/admin/transaction-analysis'
     | '/admin/transactions'
     | '/admin/users'
     | '/admin/vtu'
@@ -381,6 +393,7 @@ export interface FileRouteTypes {
     | '/admin/orders'
     | '/admin/products'
     | '/admin/sellers'
+    | '/admin/transaction-analysis'
     | '/admin/transactions'
     | '/admin/users'
     | '/admin/vtu'
@@ -558,6 +571,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminSellersRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/transaction-analysis': {
+      id: '/admin/transaction-analysis'
+      path: '/transaction-analysis'
+      fullPath: '/admin/transaction-analysis'
+      preLoaderRoute: typeof AdminTransactionAnalysisRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/transactions': {
       id: '/admin/transactions'
       path: '/transactions'
@@ -671,6 +691,7 @@ interface AdminRouteChildren {
   AdminOrdersRoute: typeof AdminOrdersRoute
   AdminProductsRoute: typeof AdminProductsRoute
   AdminSellersRoute: typeof AdminSellersRoute
+  AdminTransactionAnalysisRoute: typeof AdminTransactionAnalysisRoute
   AdminTransactionsRoute: typeof AdminTransactionsRoute
   AdminUsersRoute: typeof AdminUsersRoute
   AdminVtuRoute: typeof AdminVtuRoute
@@ -686,6 +707,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminOrdersRoute: AdminOrdersRoute,
   AdminProductsRoute: AdminProductsRoute,
   AdminSellersRoute: AdminSellersRoute,
+  AdminTransactionAnalysisRoute: AdminTransactionAnalysisRoute,
   AdminTransactionsRoute: AdminTransactionsRoute,
   AdminUsersRoute: AdminUsersRoute,
   AdminVtuRoute: AdminVtuRoute,
