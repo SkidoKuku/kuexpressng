@@ -1,4 +1,3 @@
-import { GatewayError, streamResponse } from "@lovable.dev/ai-gateway";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -326,6 +325,7 @@ export const adminAnalyzeTransaction = createServerFn({ method: "POST" })
       })),
     };
 
+    const { GatewayError, streamResponse } = await import("@lovable.dev/ai-gateway");
     let modelOutput = "";
     try {
       const stream = await streamResponse({
